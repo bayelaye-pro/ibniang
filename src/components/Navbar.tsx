@@ -1,0 +1,117 @@
+import { useState } from 'react';
+import { Menu, ShoppingBag, X } from 'lucide-react';
+import { ConcentrixLogo } from './ConcentrixLogo';
+
+interface NavbarProps {
+  cartCount: number;
+  onOpenCart: () => void;
+  activeView: 'campus' | 'admin';
+  onNavigate: (href: string) => void;
+}
+
+const NAV_LINKS = [
+  { href: '#la-carte', label: 'La Carte' },
+  { href: '#reserver', label: 'Réserver' },
+  { href: '#administration', label: 'Administration' },
+];
+
+export function Navbar({ cartCount, onOpenCart, activeView, onNavigate }: NavbarProps) {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const handleLinkClick = (event: React.MouseEvent<HTMLAnchorElement>, href: string) => {
+    event.preventDefault();
+    setMobileMenuOpen(false);
+    onNavigate(href);
+  };
+
+  return (
+    <header className="sticky top-0 z-40 bg-[#f97316]/95 backdrop-blur-sm border-b border-orange-600/80">
+      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3 md:gap-8">
+        {/* Zone 1: Brand wordmark & Concentrix emblem */}
+        <a
+          href="#accueil"
+          onClick={(e) => handleLinkClick(e, '#accueil')}
+          className="inline-flex items-center whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-slate-950 rounded-sm"
+        >
+          <ConcentrixLogo
+            variant="dark"
+            wordmarkClassName="bg-[#0fc2a8] border-[#1a676d] text-[#09297a]"
+          />
+        </a>
+
+        {/* Zone 2: Single-line navigation links */}
+        <nav
+          aria-label="Navigation principale"
+          className="hidden md:flex items-center gap-7 text-sm font-semibold text-slate-950"
+        >
+          {NAV_LINKS.map((link) => {
+            const isAdminActive = link.href === '#administration' && activeView === 'admin';
+            return (
+              <a
+                key={link.href}
+                href={link.href}
+                onClick={(e) => handleLinkClick(e, link.href)}
+                aria-current={isAdminActive ? 'page' : undefined}
+                className={`whitespace-nowrap shrink-0 py-1 hover:text-slate-900 border-b transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-slate-950 ${
+                  isAdminActive
+                    ? 'text-slate-950 border-slate-950 font-bold'
+                    : 'border-transparent hover:border-slate-950'
+                } ${link.href === '#reserver' ? 'bg-[#f50c0c] text-[#f1e7e4]' : ''}`}
+              >
+                {link.label}
+              </a>
+            );
+          })}
+        </nav>
+
+        {/* Zone 3: 1 primary CTA action */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onOpenCart}
+            aria-label={`Ouvrir mon plateau (${cartCount} article${cartCount > 1 ? 's' : ''})`}
+            className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 min-h-[40px] text-xs sm:text-sm font-medium text-white bg-[#0b2247] hover:bg-[#1e3a8a] rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950"
+          >
+            <ShoppingBag className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>Mon Plateau</span>
+            <span
+              data-testid="cart-count"
+              className="font-mono text-xs tabular-nums bg-white/20 px-1.5 py-0.5 rounded"
+            >
+              {cartCount}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            aria-expanded={mobileMenuOpen}
+            aria-label={mobileMenuOpen ? 'Fermer le menu de navigation' : 'Ouvrir le menu de navigation'}
+            className="md:hidden inline-flex items-center justify-center w-11 h-11 text-slate-950 hover:bg-orange-400/60 rounded-lg transition-colors cursor-pointer"
+          >
+            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile navigation panel */}
+      {mobileMenuOpen && (
+        <nav
+          aria-label="Navigation mobile"
+          className="md:hidden border-t border-orange-600/80 bg-[#fb923c] px-4 py-3 flex flex-col gap-1"
+        >
+          {NAV_LINKS.map((link) => (
+            <a
+              key={link.href}
+              href={link.href}
+              onClick={(e) => handleLinkClick(e, link.href)}
+              className="py-2.5 px-3 text-sm font-semibold text-slate-950 hover:bg-orange-300/60 rounded-lg"
+            >
+              {link.label}
+            </a>
+          ))}
+        </nav>
+      )}
+    </header>
+  );
+}

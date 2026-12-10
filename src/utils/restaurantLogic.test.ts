@@ -1,0 +1,330 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { MENU_ITEMS, WEEKDAYS, WEEKLY_MENU } from '../data/menuData';
+import {
+  addItemToCart,
+  calculateCartTotals,
+  computeAdminOrderStats,
+  deleteAdminOrder,
+  filterAdminOrders,
+  filterMenuItems,
+  formatEuro,
+  formatOrdersCsv,
+  generateReferenceCode,
+  INITIAL_ADMIN_ORDERS,
+  removeCartItem,
+  updateAdminOrderStatus,
+  updateCartItemQuantity,
+  validateAdminAccessCodeInput,
+  validateBookingForm,
+  validateOrderForm,
+  validateQuickMealBooking,
+  verifyReservationAgainstCatalog,
+} from './restaurantLogic';
+
+test('WEEKLY_MENU covers all 5 weekdays and includes THIEP, MAFE, YASSA, MBAXALOU SALOUM, SANDWICH, and DAXIN with photos', () => {
+  assert.equal(WEEKLY_MENU.length, 5);
+  assert.deepEqual(
+    WEEKLY_MENU.map((entry) => entry.day),
+    WEEKDAYS
+  );
+
+  const requiredDishIds = ['thiep', 'mafe', 'yassa', 'mbaxalou-saloum', 'sandwich', 'daxin'];
+  for (const id of requiredDishIds) {
+    const dish = MENU_ITEMS.find((item) => item.id === id);
+    assert.ok(dish, `Missing dish ${id}`);
+    assert.ok(dish.image && dish.image.startsWith('/src/assets/images/dish_'), `Missing photo for ${id}`);
+    assert.equal(dish.featured, true);
+  }
+
+  for (const dayMenu of WEEKLY_MENU) {
+    assert.ok(dayMenu.dishes.length >= 4, `${dayMenu.day} should have at least 4 dishes`);
+    for (const dish of dayMenu.dishes) {
+      assert.ok(dish.name.length > 0);
+      assert.ok(dish.description.length > 0);
+      assert.ok(dish.price > 0);
+      assert.equal(dish.hasAllergens, dish.allergens.length > 0);
+    }
+  }
+});
+
+test('filterMenuItems filters by weekday, category, dietary preference (including no-allergens), and search', () => {
+  const tuesdayDishes = filterMenuItems(MENU_ITEMS, {
+    day: 'Mardi',
+    category: 'Tous',
+    dietary: 'all',
+    search: '',
+  });
+  assert.ok(tuesdayDishes.every((item) => item.availableDays.includes('Mardi')));
+
+  const sampleItems = [
+    ...MENU_ITEMS,
+    {
+      ...MENU_ITEMS[0],
+      id: 'sample-no-allergens',
+      allergens: [],
+      hasAllergens: false,
+    },
+  ];
+  const noAllergens = filterMenuItems(sampleItems, {
+    day: 'Toute la semaine',
+    category: 'Tous',
+    dietary: 'no-allergens',
+    search: '',
+  });
+  assert.equal(noAllergens.length, 1);
+  assert.ok(noAllergens.every((item) => !item.hasAllergens && item.allergens.length === 0));
+
+  const gfMains = filterMenuItems(MENU_ITEMS, {
+    day: 'Lundi',
+    category: 'Plats',
+    dietary: 'gluten-free',
+    search: 'thiep',
+  });
+  assert.equal(gfMains.length, 1);
+  assert.equal(gfMains[0].id, 'thiep');
+});
+
+test('cart operations add variants, step quantities, remove items, and compute TTC/HT totals', () => {
+  const mafe = MENU_ITEMS.find((item) => item.id === 'mafe')!;
+  let cart = addItemToCart([], mafe, 'Accompagnement riz blanc parfumé');
+  assert.equal(cart.length, 1);
+  assert.equal(cart[0].unitPrice, 15.8);
+  assert.equal(cart[0].quantity, 1);
+
+  cart = addItemToCart(cart, mafe, 'Supplément légumes racines rôtis');
+  assert.equal(cart.length, 2);
+  assert.equal(cart[1].unitPrice, 17.3);
+
+  cart = updateCartItemQuantity(cart, cart[0].cartKey, 1);
+  assert.equal(cart[0].quantity, 2);
+
+  const totals = calculateCartTotals(cart);
+  assert.equal(totals.itemCount, 3);
+  assert.equal(totals.totalTTC, 48.9);
+  assert.equal(totals.subtotalHT, 44.45);
+  assert.equal(totals.tva, 4.45);
+  assert.equal(formatEuro(totals.totalTTC), '48,90 €');
+
+  cart = updateCartItemQuantity(cart, cart[1].cartKey, -1);
+  assert.equal(cart.length, 1);
+
+  cart = removeCartItem(cart, cart[0].cartKey);
+  assert.equal(cart.length, 0);
+});
+
+test('validateQuickMealBooking enforces valid employee ID, day, time slot, and dish', () => {
+  const invalid = validateQuickMealBooking({
+    employeeId: '12',
+    day: 'Lundi',
+    timeSlot: '',
+    dishId: '',
+  });
+  assert.ok(invalid.employeeId);
+  assert.ok(invalid.timeSlot);
+  assert.ok(invalid.dishId);
+
+  const valid = validateQuickMealBooking({
+    employeeId: 'CNX-4821',
+    day: 'Mercredi',
+    timeSlot: '12h45 – 13h15',
+    dishId: 'thiep',
+  });
+  assert.deepEqual(valid, {});
+});
+
+test('validateOrderForm requires employee ID and valid employee contact details', () => {
+  const invalid = validateOrderForm({
+    employeeId: '',
+    fullName: '',
+    email: 'not-an-email',
+    department: '',
+    timeSlot: '',
+  });
+  assert.ok(invalid.employeeId);
+  assert.ok(invalid.fullName);
+  assert.ok(invalid.email);
+  assert.ok(invalid.department);
+  assert.ok(invalid.timeSlot);
+
+  const valid = validateOrderForm({
+    employeeId: 'CNX-4821',
+    fullName: 'Claire Moreau',
+    email: 'claire.moreau@concentrix.com',
+    department: 'Design · Bâtiment A',
+    timeSlot: '12h15 – 12h45',
+  });
+  assert.deepEqual(valid, {});
+});
+
+test('validateBookingForm enforces guest bounds per mode and required fields', () => {
+  const invalidTable = validateBookingForm({
+    mode: 'table',
+    fullName: 'Marc',
+    email: 'marc@concentrix.com',
+    guests: 30,
+    date: '',
+    formulaOrSlot: '',
+  });
+  assert.ok(invalidTable.guests);
+  assert.ok(invalidTable.date);
+  assert.ok(invalidTable.formulaOrSlot);
+  assert.equal(invalidTable.fullName, undefined);
+
+  const validCatering = validateBookingForm({
+    mode: 'catering',
+    fullName: 'Sophie Laurent',
+    email: 'sophie.laurent@concentrix.com',
+    guests: 45,
+    date: '2026-12-15',
+    formulaOrSlot: 'Plateaux Bento Réunion (Livraison en salle)',
+  });
+  assert.deepEqual(validCatering, {});
+  assert.equal(generateReferenceCode('CNX', 42), 'CNX-2026-0042');
+});
+
+test('admin order filtering, stats calculation, status transition, deletion, and CSV export work reliably', () => {
+  assert.ok(INITIAL_ADMIN_ORDERS.length >= 5);
+
+  const onlyPlateaus = filterAdminOrders(INITIAL_ADMIN_ORDERS, {
+    type: 'plateau',
+    status: 'all',
+    search: '',
+  });
+  assert.equal(onlyPlateaus.length, 2);
+  assert.ok(onlyPlateaus.every((o) => o.type === 'plateau'));
+
+  const searchByBadge = filterAdminOrders(INITIAL_ADMIN_ORDERS, {
+    type: 'all',
+    status: 'all',
+    search: 'cnx-4821',
+  });
+  assert.equal(searchByBadge.length, 1);
+  assert.equal(searchByBadge[0].reference, 'CNX-2026-0412');
+
+  const stats = computeAdminOrderStats(INITIAL_ADMIN_ORDERS);
+  assert.equal(stats.totalOrders, 5);
+  assert.equal(stats.pendingCount, 1);
+  assert.equal(stats.inProgressOrReadyCount, 2);
+  assert.equal(stats.servedCount, 2);
+  assert.equal(stats.totalRevenueTTC, 46.2);
+
+  const updated = updateAdminOrderStatus(INITIAL_ADMIN_ORDERS, 'CNX-2026-0412', 'annulee');
+  assert.equal(updated.find((o) => o.reference === 'CNX-2026-0412')?.status, 'annulee');
+  const statsAfterCancel = computeAdminOrderStats(updated);
+  assert.equal(statsAfterCancel.cancelledCount, 1);
+  assert.equal(statsAfterCancel.totalRevenueTTC, 30.7);
+
+  const afterDelete = deleteAdminOrder(updated, 'CNX-2026-0412');
+  assert.equal(afterDelete.length, 4);
+
+  const csv = formatOrdersCsv(INITIAL_ADMIN_ORDERS);
+  assert.ok(csv.startsWith('"Référence";') || csv.startsWith('Référence;'));
+  assert.ok(csv.includes('CNX-2026-0412'));
+  assert.equal(csv.includes('€'), false);
+});
+
+test('verifyReservationAgainstCatalog identifies dishes, allergens, schedule, badge, and duplicates', () => {
+  const customCatalog = [
+    ...MENU_ITEMS,
+    {
+      ...MENU_ITEMS[0],
+      id: 'salade-sans-allergene',
+      name: 'SALADE — Bol sans allergène',
+      allergens: [],
+      hasAllergens: false,
+      availableDays: ['Lundi', 'Mardi'] as typeof MENU_ITEMS[number]['availableDays'],
+    },
+  ];
+
+  // 1. Valid allergen-free dish -> 'verifie'
+  const cleanOrder = verifyReservationAgainstCatalog(
+    {
+      reference: 'EMP-2026-9001',
+      type: 'plat',
+      status: 'en_attente',
+      customerName: 'Test Collaborateur',
+      employeeId: 'CNX-7711',
+      day: 'Lundi',
+      scheduleLabel: 'Lundi · 12h15 – 12h45',
+      dishId: 'salade-sans-allergene',
+      dishIds: ['salade-sans-allergene'],
+      summary: 'SALADE — Bol sans allergène',
+      itemCount: 1,
+      createdAt: '2026-12-07T10:00:00.000Z',
+    },
+    customCatalog,
+    []
+  );
+  assert.equal(cleanOrder.autoStatus, 'verifie');
+  assert.equal(cleanOrder.dishIdentified, true);
+  assert.equal(cleanOrder.dayMatched, true);
+  assert.equal(cleanOrder.badgeValid, true);
+  assert.equal(cleanOrder.noDuplicate, true);
+
+  // 2. Valid dish with allergens -> 'alerte_allergene'
+  const thiepOrder = {
+    reference: 'EMP-2026-9002',
+    type: 'plat' as const,
+    status: 'en_attente' as const,
+    customerName: 'Claire Moreau',
+    employeeId: 'CNX-4821',
+    day: 'Lundi' as const,
+    scheduleLabel: 'Lundi · 12h15 – 12h45',
+    dishId: 'thiep',
+    dishIds: ['thiep'],
+    summary: 'THIEP — Thiéboudienne au poisson',
+    itemCount: 1,
+    createdAt: '2026-12-07T10:05:00.000Z',
+  };
+  const allergenReport = verifyReservationAgainstCatalog(thiepOrder, customCatalog, [thiepOrder]);
+  assert.equal(allergenReport.autoStatus, 'alerte_allergene');
+  assert.deepEqual(allergenReport.allergens, ['Poisson']);
+
+  // 3. Unknown dish ID -> 'anomalie'
+  const unknownDish = verifyReservationAgainstCatalog(
+    { ...thiepOrder, reference: 'EMP-2026-9003', dishId: 'inconnu', dishIds: ['inconnu'] },
+    customCatalog,
+    []
+  );
+  assert.equal(unknownDish.autoStatus, 'anomalie');
+  assert.equal(unknownDish.dishIdentified, false);
+
+  // 4. Wrong weekday (THIEP is not served on Mardi) -> 'anomalie'
+  const wrongDay = verifyReservationAgainstCatalog(
+    { ...thiepOrder, reference: 'EMP-2026-9004', day: 'Mardi' },
+    customCatalog,
+    []
+  );
+  assert.equal(wrongDay.autoStatus, 'anomalie');
+  assert.equal(wrongDay.dayMatched, false);
+
+  // 5. Invalid employee badge -> 'anomalie'
+  const invalidBadge = verifyReservationAgainstCatalog(
+    { ...thiepOrder, reference: 'EMP-2026-9005', employeeId: '12' },
+    customCatalog,
+    []
+  );
+  assert.equal(invalidBadge.autoStatus, 'anomalie');
+  assert.equal(invalidBadge.badgeValid, false);
+
+  // 6. Duplicate reservation for same employee + day + dish -> 'anomalie'
+  const duplicateReport = verifyReservationAgainstCatalog(
+    { ...thiepOrder, reference: 'EMP-2026-9006' },
+    customCatalog,
+    [thiepOrder, { ...thiepOrder, reference: 'EMP-2026-9006' }]
+  );
+  assert.equal(duplicateReport.autoStatus, 'anomalie');
+  assert.equal(duplicateReport.noDuplicate, false);
+});
+
+test('validateAdminAccessCodeInput enforces length bounds and confirmation match', () => {
+  const shortErr = validateAdminAccessCodeInput('123');
+  assert.ok(shortErr.code);
+
+  const mismatchErr = validateAdminAccessCodeInput('CNX-2026', 'CNX-9999', true);
+  assert.equal(mismatchErr.code, undefined);
+  assert.ok(mismatchErr.confirmCode);
+
+  assert.deepEqual(validateAdminAccessCodeInput('CNX-2026', 'CNX-2026', true), {});
+});

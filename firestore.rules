@@ -1,0 +1,190 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 2 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'ikniang30@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidDish(data) {
+      return data.keys().hasAll([
+          'id',
+          'name',
+          'category',
+          'allergens',
+          'hasAllergens',
+          'availableDays',
+          'active',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'name',
+          'category',
+          'allergens',
+          'hasAllergens',
+          'availableDays',
+          'active',
+          'updatedAt'
+        ]) &&
+        data.id is string && data.id.size() >= 2 && data.id.size() <= 64 && data.id.matches('^[a-z0-9\\-]+$') &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 140 &&
+        data.category == 'Plats' &&
+        data.allergens is list && data.allergens.size() <= 10 && (data.allergens.size() == 0 || data.allergens[0] is string) &&
+        data.hasAllergens is bool &&
+        data.availableDays is list && data.availableDays.size() >= 1 && data.availableDays.size() <= 5 && data.availableDays[0] is string &&
+        data.active is bool &&
+        data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidReservation(data) {
+      return data.keys().hasAll([
+          'reference',
+          'type',
+          'status',
+          'ownerUid',
+          'ownerEmail',
+          'customerName',
+          'employeeId',
+          'departmentOrLocation',
+          'scheduleLabel',
+          'dishId',
+          'dishIds',
+          'summary',
+          'itemCount',
+          'autoVerificationStatus',
+          'adminVerified',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'reference',
+          'type',
+          'status',
+          'ownerUid',
+          'ownerEmail',
+          'customerName',
+          'employeeId',
+          'departmentOrLocation',
+          'day',
+          'scheduleLabel',
+          'dishId',
+          'dishIds',
+          'summary',
+          'itemCount',
+          'autoVerificationStatus',
+          'adminVerified',
+          'verifiedByEmail',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.reference is string && data.reference.size() >= 4 && data.reference.size() <= 40 && data.reference.matches('^[A-Z0-9\\-]+$') &&
+        data.type in ['plat', 'plateau'] &&
+        data.status in ['en_attente', 'en_preparation', 'prete', 'servie', 'annulee'] &&
+        data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        data.ownerEmail is string && data.ownerEmail.size() >= 3 && data.ownerEmail.size() <= 160 &&
+        data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 120 &&
+        data.employeeId is string && data.employeeId.size() >= 4 && data.employeeId.size() <= 16 && data.employeeId.matches('^[A-Za-z0-9\\-]+$') &&
+        data.departmentOrLocation is string && data.departmentOrLocation.size() <= 140 &&
+        data.scheduleLabel is string && data.scheduleLabel.size() >= 2 && data.scheduleLabel.size() <= 120 &&
+        data.dishId is string && data.dishId.size() >= 2 && data.dishId.size() <= 64 && data.dishId.matches('^[a-z0-9\\-]+$') &&
+        data.dishIds is list && data.dishIds.size() >= 1 && data.dishIds.size() <= 15 && data.dishIds[0] is string &&
+        data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 500 &&
+        data.itemCount is int && data.itemCount >= 1 && data.itemCount <= 50 &&
+        data.autoVerificationStatus in ['verifie', 'alerte_allergene', 'anomalie'] &&
+        data.adminVerified is bool &&
+        (!('day' in data) || (data.day is string && data.day.size() >= 5 && data.day.size() <= 20)) &&
+        (!('verifiedByEmail' in data) || (data.verifiedByEmail is string && data.verifiedByEmail.size() <= 160)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 400)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    match /dishes/{dishId} {
+      allow get: if isSignedIn() && isValidId(dishId) && (existing().active == true || isAdmin());
+      allow list: if isSignedIn() && (existing().active == true || isAdmin());
+      allow create: if isSignedIn() && isValidId(dishId) && isValidDish(incoming()) && incoming().id == dishId && isAdmin();
+      allow update: if isSignedIn() && isValidId(dishId) && isValidDish(incoming()) && incoming().id == existing().id && isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'allergens', 'hasAllergens', 'availableDays', 'active', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(dishId) && isAdmin();
+    }
+
+    match /reservations/{reservationId} {
+      allow get: if isSignedIn() && isValidId(reservationId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+        isValidId(reservationId) &&
+        isValidReservation(incoming()) &&
+        incoming().reference == reservationId &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().ownerEmail == request.auth.token.email &&
+        incoming().status == 'en_attente' &&
+        incoming().adminVerified == false &&
+        !('verifiedByEmail' in incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(reservationId) &&
+        isValidReservation(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().ownerEmail == existing().ownerEmail &&
+        incoming().reference == existing().reference &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'autoVerificationStatus',
+              'adminVerified',
+              'verifiedByEmail',
+              'notes',
+              'updatedAt'
+            ])
+          ) ||
+          (
+            !(existing().status in ['servie', 'annulee']) &&
+            existing().ownerUid == request.auth.uid &&
+            existing().status == 'en_attente' &&
+            incoming().status == 'annulee' &&
+            incoming().adminVerified == existing().adminVerified &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isSignedIn() &&
+        isValidId(reservationId) &&
+        (
+          (existing().ownerUid == request.auth.uid && existing().status in ['en_attente', 'annulee']) ||
+          isAdmin()
+        );
+    }
+
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+  }
+}

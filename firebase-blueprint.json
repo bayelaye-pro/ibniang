@@ -1,0 +1,210 @@
+{
+  "entities": {
+    "Dish": {
+      "title": "Dish",
+      "description": "Plat officiel du campus Concentrix enregistré pour l'identification et la vérification des réservations.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Identifiant canonique unique du plat",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Nom complet affiché sur la carte",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Plats"]
+        },
+        "allergens": {
+          "type": "array",
+          "description": "Liste bornée des allergènes déclarés"
+        },
+        "hasAllergens": {
+          "type": "boolean"
+        },
+        "availableDays": {
+          "type": "array",
+          "description": "Jours ouvrés de disponibilité"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "category",
+        "allergens",
+        "hasAllergens",
+        "availableDays",
+        "active",
+        "updatedAt"
+      ]
+    },
+    "Reservation": {
+      "title": "Reservation",
+      "description": "Réservation d'un plat ou plateau collaborateur identifiée, enregistrée et vérifiée par l'administrateur.",
+      "type": "object",
+      "properties": {
+        "reference": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40,
+          "pattern": "^[A-Z0-9-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["plat", "plateau"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["en_attente", "en_preparation", "prete", "servie", "annulee"]
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "ownerEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "employeeId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 16,
+          "pattern": "^[A-Za-z0-9-]+$"
+        },
+        "departmentOrLocation": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "day": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "scheduleLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "dishId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "dishIds": {
+          "type": "array",
+          "description": "Identifiants des plats inclus dans la réservation"
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 500
+        },
+        "itemCount": {
+          "type": "integer"
+        },
+        "autoVerificationStatus": {
+          "type": "string",
+          "enum": ["verifie", "alerte_allergene", "anomalie"]
+        },
+        "adminVerified": {
+          "type": "boolean"
+        },
+        "verifiedByEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "reference",
+        "type",
+        "status",
+        "ownerUid",
+        "ownerEmail",
+        "customerName",
+        "employeeId",
+        "departmentOrLocation",
+        "scheduleLabel",
+        "dishId",
+        "dishIds",
+        "summary",
+        "itemCount",
+        "autoVerificationStatus",
+        "adminVerified",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Compte administrateur autorisé pour la gestion et la vérification des réservations.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        }
+      },
+      "required": ["uid", "email", "role"]
+    }
+  },
+  "firestore": {
+    "/dishes/{dishId}": {
+      "schema": { "$ref": "#/entities/Dish" },
+      "description": "Référentiel des plats officiels du campus Concentrix"
+    },
+    "/reservations/{reservationId}": {
+      "schema": { "$ref": "#/entities/Reservation" },
+      "description": "Commandes et réservations de plats identifiées et vérifiées"
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Liste des administrateurs autorisés"
+    }
+  }
+}

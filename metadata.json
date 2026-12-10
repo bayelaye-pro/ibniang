@@ -1,0 +1,8 @@
+{
+  "name": "Remix Concentrix — La Table d\u0027Entreprise",
+  "description": "Restauration d\u0027entreprise, carte de saison et service traiteur du campus Concentrix.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
