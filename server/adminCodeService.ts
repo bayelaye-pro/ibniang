@@ -23,7 +23,7 @@ export interface RateLimitEntry {
 
 const MIN_CODE_LENGTH = 4;
 const MAX_CODE_LENGTH = 64;
-const TOKEN_TTL_MS = 2 * 60 * 60 * 1000;
+const DEFAULT_TOKEN_TTL_MS = 2 * 60 * 60 * 1000;
 const RATE_WINDOW_MS = 5 * 60 * 1000;
 const MAX_FAILED_ATTEMPTS = 8;
 
@@ -32,13 +32,22 @@ export class AdminCodeService {
   private claimedRecord: { salt: Buffer; hash: Buffer } | null = null;
   private readonly failedAttempts = new Map<string, RateLimitEntry>();
   private readonly getEnvCode: () => string;
+  private readonly tokenTtlMs: number;
 
-  constructor(options?: { sessionSecret?: string; getEnvCode?: () => string }) {
+  constructor(options?: {
+    sessionSecret?: string;
+    getEnvCode?: () => string;
+    tokenTtlMs?: number;
+  }) {
     this.sessionSecret = options?.sessionSecret
       ? createHash('sha256').update(options.sessionSecret).digest()
       : randomBytes(32);
     this.getEnvCode =
       options?.getEnvCode ?? (() => (process.env.ADMIN_ACCESS_CODE ?? '').trim());
+    this.tokenTtlMs =
+      typeof options?.tokenTtlMs === 'number' && options.tokenTtlMs > 0
+        ? options.tokenTtlMs
+        : DEFAULT_TOKEN_TTL_MS;
   }
 
   getMode(): AdminCodeMode {
@@ -177,7 +186,7 @@ export class AdminCodeService {
   }
 
   issueToken(nowMs = Date.now()): { token: string; expiresAt: number } {
-    const expiresAt = nowMs + TOKEN_TTL_MS;
+    const expiresAt = nowMs + this.tokenTtlMs;
     const payload: AdminTokenPayload = {
       sub: 'concentrix-admin-gate',
       iat: nowMs,

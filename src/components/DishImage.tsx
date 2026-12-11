@@ -21,7 +21,7 @@ export function DishImage({
   const [hasError, setHasError] = useState(false);
 
   const floatingClasses = floating
-    ? 'animate-dish-float rounded-xl ring-1 ring-blue-200/90 shadow-[0_18px_32px_-8px_rgba(3,10,28,0.45),0_6px_14px_-6px_rgba(37,99,235,0.28)]'
+    ? 'animate-dish-float rounded-xl ring-1 ring-[#0ef]/75'
     : '';
   const floatingStyle = floating && floatingDelay ? { animationDelay: floatingDelay } : undefined;
 
@@ -29,7 +29,7 @@ export function DishImage({
     return (
       <div
         style={floatingStyle}
-        className={`${aspectClass} ${floatingClasses} ${className} flex flex-col items-center justify-center bg-slate-100 text-slate-400 border border-slate-200/80`}
+        className={`${aspectClass} dish-glow-shadow ${floatingClasses} ${className} flex flex-col items-center justify-center bg-slate-100 text-slate-400 border border-[#0ef]/40`}
         role="img"
         aria-label={alt}
       >
@@ -42,7 +42,7 @@ export function DishImage({
   return (
     <div
       style={floatingStyle}
-      className={`${aspectClass} overflow-hidden bg-slate-100 ${floatingClasses} ${className}`}
+      className={`${aspectClass} overflow-hidden bg-slate-100 dish-glow-shadow ${floatingClasses} ${className}`}
     >
       <img
         src={src}

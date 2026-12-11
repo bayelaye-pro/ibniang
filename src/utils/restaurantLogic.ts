@@ -1,4 +1,10 @@
-import type { DietaryFilter, MenuCategory, MenuItem, WeekdayKey } from '../data/menuData';
+import {
+  DISH_UNIT_PRICE_FR,
+  type DietaryFilter,
+  type MenuCategory,
+  type MenuItem,
+  type WeekdayKey,
+} from '../data/menuData';
 
 export const BLUEPRINT_LIMITS = {
   referenceMaxLength: 40,
@@ -180,12 +186,11 @@ export function removeCartItem(cart: CartItem[], cartKey: string): CartItem[] {
 
 export function calculateCartTotals(cart: CartItem[]): CartTotals {
   const itemCount = cart.reduce((sum, entry) => sum + entry.quantity, 0);
-  const totalTTC = Number(
-    cart.reduce((sum, entry) => sum + entry.unitPrice * entry.quantity, 0).toFixed(2)
+  const totalTTC = Math.round(
+    cart.reduce((sum, entry) => sum + entry.unitPrice * entry.quantity, 0)
   );
-  // French restaurant VAT is 10% included in displayed menu prices
-  const subtotalHT = Number((totalTTC / 1.1).toFixed(2));
-  const tva = Number((totalTTC - subtotalHT).toFixed(2));
+  const subtotalHT = totalTTC;
+  const tva = 0;
 
   return {
     itemCount,
@@ -195,8 +200,35 @@ export function calculateCartTotals(cart: CartItem[]): CartTotals {
   };
 }
 
-export function formatEuro(amount: number): string {
-  return amount.toFixed(2).replace('.', ',') + ' €';
+export function formatFrancs(amount: number): string {
+  return `${Math.round(amount)} fr`;
+}
+
+export function computeReservedDishesTotal(
+  orders: Array<{
+    itemCount?: number;
+    unitPrice?: number;
+    totalTTC?: number;
+    status?: AdminOrderStatus;
+    type?: AdminOrderType;
+  }>
+): number {
+  let total = 0;
+  for (const order of orders) {
+    if (order.status === 'annulee') continue;
+    if (order.type === 'table' || order.type === 'traiteur') continue;
+    if (typeof order.totalTTC === 'number') {
+      total += order.totalTTC;
+      continue;
+    }
+    const count = typeof order.itemCount === 'number' && order.itemCount > 0 ? order.itemCount : 1;
+    const unitPrice =
+      typeof order.unitPrice === 'number' && order.unitPrice > 0
+        ? order.unitPrice
+        : DISH_UNIT_PRICE_FR;
+    total += count * unitPrice;
+  }
+  return Math.round(total);
 }
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -388,7 +420,7 @@ export const INITIAL_ADMIN_ORDERS: AdminOrderRecord[] = [
     dishIds: ['thiep'],
     summary: 'THIEP — Thiéboudienne au poisson',
     itemCount: 1,
-    totalTTC: 15.5,
+    totalTTC: DISH_UNIT_PRICE_FR,
     autoVerificationStatus: 'alerte_allergene',
     adminVerified: true,
     items: [
@@ -396,7 +428,7 @@ export const INITIAL_ADMIN_ORDERS: AdminOrderRecord[] = [
         name: 'THIEP — Thiéboudienne au poisson',
         optionLabel: 'THIEP rouge traditionnel',
         quantity: 1,
-        unitPrice: 15.5,
+        unitPrice: DISH_UNIT_PRICE_FR,
       },
     ],
     createdAt: '2026-12-07T09:18:00.000Z',
@@ -414,7 +446,7 @@ export const INITIAL_ADMIN_ORDERS: AdminOrderRecord[] = [
     dishIds: ['mafe'],
     summary: 'MAFE — Bœuf mijoté à l’arachide',
     itemCount: 1,
-    totalTTC: 15.8,
+    totalTTC: DISH_UNIT_PRICE_FR,
     autoVerificationStatus: 'alerte_allergene',
     adminVerified: true,
     createdAt: '2026-12-07T08:45:00.000Z',
@@ -458,7 +490,7 @@ export const INITIAL_ADMIN_ORDERS: AdminOrderRecord[] = [
     dishIds: ['yassa'],
     summary: 'YASSA — Poulet mariné citron vert & oignons',
     itemCount: 1,
-    totalTTC: 14.9,
+    totalTTC: DISH_UNIT_PRICE_FR,
     autoVerificationStatus: 'alerte_allergene',
     adminVerified: true,
     items: [
@@ -466,7 +498,7 @@ export const INITIAL_ADMIN_ORDERS: AdminOrderRecord[] = [
         name: 'YASSA — Poulet mariné citron vert & oignons',
         optionLabel: 'Poulet Yassa & riz jasmin',
         quantity: 1,
-        unitPrice: 14.9,
+        unitPrice: DISH_UNIT_PRICE_FR,
       },
     ],
     createdAt: '2026-12-06T11:10:00.000Z',
@@ -530,7 +562,6 @@ export function computeAdminOrderStats(orders: AdminOrderRecord[]): AdminOrderSt
   let inProgressOrReadyCount = 0;
   let servedCount = 0;
   let cancelledCount = 0;
-  let totalRevenueTTC = 0;
 
   for (const order of orders) {
     if (order.status === 'en_attente') pendingCount += 1;
@@ -538,10 +569,6 @@ export function computeAdminOrderStats(orders: AdminOrderRecord[]): AdminOrderSt
       inProgressOrReadyCount += 1;
     else if (order.status === 'servie') servedCount += 1;
     else if (order.status === 'annulee') cancelledCount += 1;
-
-    if (order.status !== 'annulee' && typeof order.totalTTC === 'number') {
-      totalRevenueTTC += order.totalTTC;
-    }
   }
 
   return {
@@ -550,7 +577,7 @@ export function computeAdminOrderStats(orders: AdminOrderRecord[]): AdminOrderSt
     inProgressOrReadyCount,
     servedCount,
     cancelledCount,
-    totalRevenueTTC: Number(totalRevenueTTC.toFixed(2)),
+    totalRevenueTTC: computeReservedDishesTotal(orders),
   };
 }
 
@@ -588,10 +615,16 @@ export function formatOrdersCsv(orders: AdminOrderRecord[]): string {
     'Créneau / Date',
     'Détails',
     'Quantité / Convives',
+    'Montant (fr)',
   ].join(';');
 
-  const rows = orders.map((order) =>
-    [
+  const rows = orders.map((order) => {
+    const amountLabel =
+      order.type === 'plat' || order.type === 'plateau'
+        ? formatFrancs(order.totalTTC ?? order.itemCount * DISH_UNIT_PRICE_FR)
+        : '—';
+
+    return [
       escapeCsvCell(order.reference),
       escapeCsvCell(ORDER_TYPE_LABELS[order.type]),
       escapeCsvCell(ORDER_STATUS_LABELS[order.status]),
@@ -602,8 +635,9 @@ export function formatOrdersCsv(orders: AdminOrderRecord[]): string {
       escapeCsvCell(order.scheduleLabel),
       escapeCsvCell(order.summary),
       String(order.itemCount),
-    ].join(';')
-  );
+      escapeCsvCell(amountLabel),
+    ].join(';');
+  });
 
   return [header, ...rows].join('\n');
 }

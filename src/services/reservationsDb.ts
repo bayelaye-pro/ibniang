@@ -15,7 +15,7 @@ import {
   writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore';
-import type { MenuItem, WeekdayKey } from '../data/menuData';
+import { DISH_UNIT_PRICE_FR, type MenuItem, type WeekdayKey } from '../data/menuData';
 import {
   ADMIN_BOOTSTRAP_EMAIL,
   db,
@@ -136,6 +136,14 @@ function mapDocToReservation(id: string, data: Record<string, unknown>): AdminOr
     ? data.dishIds.filter((entry): entry is string => typeof entry === 'string')
     : undefined;
 
+  const itemCount = typeof data.itemCount === 'number' ? data.itemCount : 1;
+  const derivedTotal =
+    typeof data.totalTTC === 'number'
+      ? data.totalTTC
+      : type === 'plat' || type === 'plateau'
+        ? itemCount * DISH_UNIT_PRICE_FR
+        : undefined;
+
   return {
     reference: typeof data.reference === 'string' ? data.reference : id,
     type,
@@ -152,7 +160,8 @@ function mapDocToReservation(id: string, data: Record<string, unknown>): AdminOr
     dishId: typeof data.dishId === 'string' ? data.dishId : dishIds?.[0],
     dishIds,
     summary: typeof data.summary === 'string' ? data.summary : '',
-    itemCount: typeof data.itemCount === 'number' ? data.itemCount : 1,
+    itemCount,
+    totalTTC: derivedTotal,
     notes: typeof data.notes === 'string' ? data.notes : undefined,
     autoVerificationStatus,
     adminVerified: typeof data.adminVerified === 'boolean' ? data.adminVerified : false,

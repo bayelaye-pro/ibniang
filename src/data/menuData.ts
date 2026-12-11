@@ -42,6 +42,8 @@ export interface DiningSpace {
   metric: string;
 }
 
+export const DISH_UNIT_PRICE_FR = 1000;
+
 export const WEEKDAYS: WeekdayKey[] = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi'];
 
 export const MENU_ITEMS: MenuItem[] = [
@@ -52,7 +54,7 @@ export const MENU_ITEMS: MenuItem[] = [
     description:
       'Riz parfumé cuit dans un bouillon tomaté aux épices douces, darne de poisson doré, manioc, patate douce, carotte et chou fondant.',
     provenance: 'Recette sénégalaise traditionnelle · Cuisine Concentrix',
-    price: 15.5,
+    price: DISH_UNIT_PRICE_FR,
     prepMinutes: 14,
     calories: 640,
     vegetarian: false,
@@ -74,7 +76,7 @@ export const MENU_ITEMS: MenuItem[] = [
     description:
       'Émincé de bœuf tendre mijoté longuement dans une sauce onctueuse à la pâte d’arachide torréfiée, tomates, patate douce et riz blanc parfumé.',
     provenance: 'Mijoté maison · Arachide torréfiée',
-    price: 15.8,
+    price: DISH_UNIT_PRICE_FR,
     prepMinutes: 12,
     calories: 680,
     vegetarian: false,
@@ -86,7 +88,7 @@ export const MENU_ITEMS: MenuItem[] = [
     image: '/src/assets/images/dish_mafe_1796626241758.jpg',
     options: [
       { label: 'Accompagnement riz blanc parfumé', priceDelta: 0 },
-      { label: 'Supplément légumes racines rôtis', priceDelta: 1.5 },
+      { label: 'Supplément légumes racines rôtis', priceDelta: 0 },
     ],
   },
   {
@@ -96,7 +98,7 @@ export const MENU_ITEMS: MenuItem[] = [
     description:
       'Filet de poulet fermier grillé, compotée d’oignons caramélisés au citron vert, moutarde à l’ancienne, olives vertes et riz jasmin.',
     provenance: 'Volaille fermière · Marinade 24 h',
-    price: 14.9,
+    price: DISH_UNIT_PRICE_FR,
     prepMinutes: 12,
     calories: 590,
     vegetarian: false,
@@ -118,7 +120,7 @@ export const MENU_ITEMS: MenuItem[] = [
     description:
       'Spécialité du Saloum au riz cuit à la poudre d’arachide grillée, haricots niébé, poisson fumé effiloché, tomates fraîches et persil.',
     provenance: 'Cuisine du Saloum · Préparé sur place',
-    price: 14.5,
+    price: DISH_UNIT_PRICE_FR,
     prepMinutes: 12,
     calories: 610,
     vegetarian: false,
@@ -140,7 +142,7 @@ export const MENU_ITEMS: MenuItem[] = [
     description:
       'Pain baguette artisanal croustillant garni d’effiloché de poulet mariné Yassa, oignons confits au citron, jeunes pousses et sauce légère.',
     provenance: 'Boulangerie du campus · Préparé minute',
-    price: 9.5,
+    price: DISH_UNIT_PRICE_FR,
     prepMinutes: 5,
     calories: 490,
     vegetarian: false,
@@ -162,7 +164,7 @@ export const MENU_ITEMS: MenuItem[] = [
     description:
       'Ragoût parfumé d’arachide pilée et tomates rôties, morceaux de bœuf fondants, légumes racines de saison et riz vapeur.',
     provenance: 'Recette mijotée · Chef Concentrix',
-    price: 15.4,
+    price: DISH_UNIT_PRICE_FR,
     prepMinutes: 13,
     calories: 650,
     vegetarian: false,

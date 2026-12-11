@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, Check, CheckCircle2, Trash2 } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2 } from 'lucide-react';
 import {
+  DISH_UNIT_PRICE_FR,
   TIME_SLOTS,
   WEEKDAYS,
   WEEKLY_MENU,
   type WeekdayKey,
 } from '../data/menuData';
 import {
-  AUTO_VERIFICATION_LABELS,
   type EmployeeMealOrderRecord,
   type FieldErrors,
+  formatFrancs,
   generateReferenceCode,
   validateQuickMealBooking,
 } from '../utils/restaurantLogic';
@@ -21,9 +22,9 @@ interface BookingSectionProps {
   isSubmitting?: boolean;
   submitError?: string | null;
   onSignIn: () => void;
-  employeeOrders: EmployeeMealOrderRecord[];
+  cartItemCount?: number;
+  cartTotalPrice?: number;
   onRegisterEmployeeOrder: (order: EmployeeMealOrderRecord) => Promise<void> | void;
-  onDeleteEmployeeOrder: (reference: string) => Promise<void> | void;
 }
 
 export function BookingSection({
@@ -32,9 +33,9 @@ export function BookingSection({
   isSubmitting = false,
   submitError = null,
   onSignIn,
-  employeeOrders,
+  cartItemCount = 0,
+  cartTotalPrice = 0,
   onRegisterEmployeeOrder,
-  onDeleteEmployeeOrder,
 }: BookingSectionProps) {
   // Quick meal reservation with employee ID
   const [employeeId, setEmployeeId] = useState('');
@@ -64,6 +65,8 @@ export function BookingSection({
   }, [user]);
 
   const selectedDish = availableDayDishes.find((d) => d.id === dishId) ?? availableDayDishes[0];
+  const reservedDishesCount = cartItemCount;
+  const reservedTotalPrice = cartTotalPrice;
 
   const handleQuickMealSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -113,88 +116,75 @@ export function BookingSection({
   };
 
   return (
-    <section id="reserver" className="py-16 lg:py-20 bg-[#0b2247]">
+    <section
+      id="reserver"
+      className="py-16 lg:py-20 bg-[#07555b]"
+    >
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12">
           {/* Left framing copy + Saved Employee Orders */}
           <div className="lg:col-span-5 flex flex-col justify-between gap-6">
             <div>
-              <p className="text-sm font-semibold text-blue-300 mb-2">
-                Réservations & Commandes Collaborateurs
-              </p>
-              <h2
-                className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-white mb-4"
-                style={{ textWrap: 'balance' }}
+              <div className="bg-[#053f44]/85 border border-white/15 rounded-xl p-6 shadow-lg shadow-slate-950/25">
+                <p className="text-sm font-medium text-teal-100 mb-2">
+                  Réservations & Commandes Collaborateurs
+                </p>
+                <h2
+                  className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-white mb-4"
+                  style={{ textWrap: 'balance' }}
+                >
+                  Réservez votre plat
+                </h2>
+                <p className="text-base text-teal-50 leading-relaxed mb-6">
+                  Enregistrez directement votre déjeuner de la semaine avec votre identifiant
+                  employé Concentrix.
+                </p>
+                <div className="space-y-2.5 pt-4 border-t border-white/15 text-sm text-teal-50">
+                  <p>
+                    <strong className="font-semibold text-white">Horaires du restaurant :</strong>{' '}
+                    Lundi au vendredi, 11h45 – 14h30
+                  </p>
+                  <p>
+                    <strong className="font-semibold text-white">Format identifiant :</strong>{' '}
+                    Badge collaborateur (ex. <span className="font-mono">CNX-4821</span>)
+                  </p>
+                  <p>
+                    <strong className="font-semibold text-white">Contact direct brigade :</strong>{' '}
+                    table@concentrix-campus.fr
+                  </p>
+                </div>
+              </div>
+              <div
+                data-testid="reserved-dishes-total-card"
+                className="mt-6 rounded-xl bg-[#081a38] border border-blue-800 p-4 space-y-2 text-sm shadow-xl shadow-slate-950/30"
               >
-                Réservez votre plat
-              </h2>
-              <p className="text-base text-blue-100 leading-relaxed mb-6">
-                Enregistrez directement votre déjeuner de la semaine avec votre identifiant
-                employé Concentrix.
-              </p>
-              <div className="space-y-2.5 pt-4 border-t border-blue-800/80 text-sm text-blue-100">
-                <p>
-                  <strong className="font-semibold text-white">Horaires du restaurant :</strong>{' '}
-                  Lundi au vendredi, 11h45 – 14h30
-                </p>
-                <p>
-                  <strong className="font-semibold text-white">Format identifiant :</strong>{' '}
-                  Badge collaborateur (ex. <span className="font-mono">CNX-4821</span>)
-                </p>
-                <p>
-                  <strong className="font-semibold text-white">Contact direct brigade :</strong>{' '}
-                  table@concentrix-campus.fr
+                <div className="flex items-center justify-between text-blue-200">
+                  <span>Tarif par plat</span>
+                  <span className="font-mono font-semibold text-white tabular-nums">
+                    {formatFrancs(DISH_UNIT_PRICE_FR)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-blue-200">
+                  <span>Plats réservés</span>
+                  <span className="font-mono font-semibold text-white tabular-nums">
+                    {reservedDishesCount} plat{reservedDishesCount > 1 ? 's' : ''}
+                  </span>
+                </div>
+                <div className="pt-2 border-t border-blue-800/90 flex items-baseline justify-between gap-3">
+                  <span className="font-semibold text-white">Prix total des plats réservés</span>
+                  <span
+                    data-testid="booking-total-price"
+                    className="font-mono text-lg font-bold text-[#ff7a18] tabular-nums whitespace-nowrap"
+                  >
+                    {formatFrancs(reservedTotalPrice)}
+                  </span>
+                </div>
+                <p className="text-xs text-blue-200/90 pt-1">
+                  Les plats commandés figurent uniquement dans la base de données (Administration ·
+                  Tableau de bord des commandes).
                 </p>
               </div>
             </div>
-
-            {employeeOrders.length > 0 && (
-              <div
-                data-testid="saved-employee-orders"
-                className="bg-white border border-blue-300/30 rounded-xl p-5 shadow-xl shadow-slate-950/30 text-slate-900"
-              >
-                <div className="flex items-baseline justify-between mb-3">
-                  <h3 className="text-sm font-semibold text-slate-900">
-                    Commandes collaborateurs enregistrées
-                  </h3>
-                  <span className="font-mono text-xs text-slate-500 tabular-nums">
-                    {employeeOrders.length}
-                  </span>
-                </div>
-                <ul className="divide-y divide-slate-200/80 max-h-64 overflow-y-auto">
-                  {employeeOrders.map((order) => (
-                    <li
-                      key={order.reference}
-                      className="py-3 flex items-start justify-between gap-3 text-sm"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-mono text-xs font-medium text-[#005F6B]">
-                          {order.reference} · {order.employeeId} · ID {order.dishId.toUpperCase()}
-                        </p>
-                        <p className="font-medium text-slate-900 truncate">{order.dishName}</p>
-                        <p className="text-xs text-slate-500">
-                          {order.day} · {order.timeSlot}
-                        </p>
-                        <p className="text-[11px] font-medium mt-1 text-slate-700">
-                          {order.adminVerified ? 'Confirmé en base' : 'En attente de vérification'}{' '}
-                          {order.autoVerificationStatus
-                            ? `· ${AUTO_VERIFICATION_LABELS[order.autoVerificationStatus]}`
-                            : ''}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onDeleteEmployeeOrder(order.reference)}
-                        aria-label={`Annuler la commande ${order.reference}`}
-                        className="w-8 h-8 inline-flex items-center justify-center text-slate-400 hover:text-red-600 rounded-md shrink-0 cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
           </div>
 
           {/* Right interactive form card */}
@@ -220,7 +210,8 @@ export function BookingSection({
                           Plat réservé pour l’identifiant {confirmedMealOrder.employeeId}
                         </h3>
                         <p className="text-sm text-slate-600 mt-1">
-                          Présentez votre badge collaborateur au comptoir Atrium le{' '}
+                          Commande transmise à la base de données (Administration · Tableau de bord
+                          des commandes). Présentez votre badge au comptoir Atrium le{' '}
                           <strong className="font-medium text-slate-900">
                             {confirmedMealOrder.day}
                           </strong>{' '}
@@ -246,9 +237,15 @@ export function BookingSection({
                           {confirmedMealOrder.day} · {confirmedMealOrder.timeSlot}
                         </dd>
                       </div>
-                      <div className="sm:col-span-2">
+                      <div>
                         <dt className="text-xs text-slate-500">Plat sélectionné</dt>
                         <dd className="font-medium text-slate-900">{confirmedMealOrder.dishName}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-slate-500">Prix du plat réservé</dt>
+                        <dd className="font-mono font-bold text-[#1e40af] tabular-nums">
+                          {formatFrancs(confirmedMealOrder.unitPrice)}
+                        </dd>
                       </div>
                     </dl>
 
@@ -373,7 +370,10 @@ export function BookingSection({
                         <div className="flex items-baseline justify-between gap-2">
                           <span className="font-semibold text-slate-900">{selectedDish.name}</span>
                           <span className="font-mono text-xs text-slate-500 tabular-nums shrink-0">
-                            {selectedDish.category} · {selectedDish.calories} kcal
+                            {selectedDish.category} · {selectedDish.calories} kcal ·{' '}
+                            <strong className="text-[#1e40af] font-bold">
+                              {formatFrancs(selectedDish.price)}
+                            </strong>
                           </span>
                         </div>
                         <p className="text-xs text-slate-600">{selectedDish.description}</p>

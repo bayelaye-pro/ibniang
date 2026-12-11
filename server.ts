@@ -12,6 +12,8 @@ const PORT = 3000;
 
 const adminCodeService = new AdminCodeService({
   sessionSecret: process.env.ADMIN_SESSION_SECRET,
+  getEnvCode: () => (process.env.ADMIN_ACCESS_CODE || '123456').trim(),
+  tokenTtlMs: 20_000,
 });
 
 function extractBearerToken(req: Request): string | null {

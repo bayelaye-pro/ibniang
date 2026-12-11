@@ -16,8 +16,8 @@
   }
 
   body {
-    background-color: #0b2247;
-    color: #f8fafc;
+    background-color: rgb(7, 85, 91);
+    color: #ffffff;
   }
 
   h1, h2, .font-display {
@@ -55,6 +55,51 @@
 .animate-title-float {
   animation: title-float 3.8s ease-in-out infinite;
   will-change: transform;
+}
+
+.dish-glow-shadow {
+  box-shadow: 0 0 5px #0ef, 0 0 25px #0ef, 0 0 50px #0ef, 0 0 100px #0ef,
+    0 0 200px #0ef;
+}
+
+@keyframes zoomIn {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes floatImage {
+  0% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-24px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+.hero-restaurant-image {
+  width: 500px;
+  height: 500px;
+  animation: zoomIn 1s ease forwards, floatImage 4s ease-in-out infinite;
+  animation-delay: 2s, 3s;
+  border-radius: 50%;
+  border: 10px solid orange;
+  will-change: transform;
+}
+
+@media (max-width: 767px) {
+  .hero-restaurant-image {
+    width: min(500px, calc(100vw - 2rem));
+    height: min(500px, calc(100vw - 2rem));
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

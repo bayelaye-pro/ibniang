@@ -15,6 +15,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { DISH_UNIT_PRICE_FR } from '../data/menuData';
 import type { AdminCodeMode } from '../services/adminCodeApi';
 import {
   type AdminOrderRecord,
@@ -26,6 +27,7 @@ import {
   computeAdminOrderStats,
   type FieldErrors,
   filterAdminOrders,
+  formatFrancs,
   formatOrdersCsv,
   ORDER_STATUS_LABELS,
   ORDER_TYPE_LABELS,
@@ -135,33 +137,38 @@ export function AdminOrdersSection({
   const [search, setSearch] = useState('');
   const [selectedOrderRef, setSelectedOrderRef] = useState<string | null>(null);
 
-  const stats = useMemo(() => computeAdminOrderStats(orders), [orders]);
+  const dishOrders = useMemo(
+    () => orders.filter((order) => order.type === 'plat' || order.type === 'plateau'),
+    [orders]
+  );
+
+  const stats = useMemo(() => computeAdminOrderStats(dishOrders), [dishOrders]);
 
   const filteredOrders = useMemo(
     () =>
-      filterAdminOrders(orders, {
+      filterAdminOrders(dishOrders, {
         type: typeFilter,
         status: statusFilter,
         search,
       }),
-    [orders, typeFilter, statusFilter, search]
+    [dishOrders, typeFilter, statusFilter, search]
   );
 
   const selectedOrder = useMemo(
-    () => orders.find((o) => o.reference === selectedOrderRef) ?? null,
-    [orders, selectedOrderRef]
+    () => dishOrders.find((o) => o.reference === selectedOrderRef) ?? null,
+    [dishOrders, selectedOrderRef]
   );
 
   const verificationByRef = useMemo(() => {
     const map = new Map<string, VerificationReport>();
-    for (const order of orders) {
+    for (const order of dishOrders) {
       map.set(
         order.reference,
-        verifyReservationAgainstCatalog(order, catalogDishes, orders)
+        verifyReservationAgainstCatalog(order, catalogDishes, dishOrders)
       );
     }
     return map;
-  }, [orders, catalogDishes]);
+  }, [dishOrders, catalogDishes]);
 
   useEffect(() => {
     if (!selectedOrder) return;
@@ -218,7 +225,7 @@ export function AdminOrdersSection({
         <section
           id="administration"
           aria-label="Espace administrateur des commandes"
-          className="py-12 lg:py-16 bg-[#0b2247] flex-1"
+          className="py-12 lg:py-16 bg-[#07555b] flex-1"
         >
           <div className="max-w-[720px] mx-auto px-4 sm:px-6">
             <div className="bg-white border border-blue-300/30 rounded-xl p-8 text-center shadow-xl shadow-slate-950/30">
@@ -237,7 +244,7 @@ export function AdminOrdersSection({
       <section
         id="administration"
         aria-label="Espace administrateur des commandes"
-        className="py-12 lg:py-16 bg-[#0b2247] flex-1"
+        className="py-12 lg:py-16 bg-[#07555b] flex-1"
       >
         <div className="max-w-[620px] mx-auto px-4 sm:px-6">
           <div
@@ -261,7 +268,7 @@ export function AdminOrdersSection({
             <p className="text-sm text-slate-600 leading-relaxed">
               {isInitialSetup
                 ? 'Aucun code d’accès administrateur n’est encore configuré sur le serveur. Définissez votre code personnel (4 caractères minimum) pour protéger l’espace administration.'
-                : 'Saisissez le code d’accès administrateur pour déverrouiller la connexion et accéder au suivi des commandes.'}
+                : 'Saisissez le code d’accès administrateur pour déverrouiller la connexion et accéder au suivi des commandes. Par sécurité, ce code est demandé toutes les 20 secondes.'}
             </p>
 
             <form onSubmit={handleCodeFormSubmit} noValidate className="space-y-4">
@@ -371,7 +378,7 @@ export function AdminOrdersSection({
       <section
         id="administration"
         aria-label="Espace administrateur des commandes"
-        className="py-12 lg:py-16 bg-[#0b2247] flex-1"
+        className="py-12 lg:py-16 bg-[#07555b] flex-1"
       >
         <div className="max-w-[720px] mx-auto px-4 sm:px-6">
           <div className="bg-white border border-blue-300/30 rounded-xl p-8 text-center shadow-xl shadow-slate-950/30">
@@ -389,7 +396,7 @@ export function AdminOrdersSection({
       <section
         id="administration"
         aria-label="Espace administrateur des commandes"
-        className="py-12 lg:py-16 bg-[#0b2247] flex-1"
+        className="py-12 lg:py-16 bg-[#07555b] flex-1"
       >
         <div className="max-w-[680px] mx-auto px-4 sm:px-6">
           <div
@@ -452,7 +459,7 @@ export function AdminOrdersSection({
       <section
         id="administration"
         aria-label="Espace administrateur des commandes"
-        className="py-12 lg:py-16 bg-[#0b2247] flex-1"
+        className="py-12 lg:py-16 bg-[#07555b] flex-1"
       >
         <div className="max-w-[680px] mx-auto px-4 sm:px-6">
           <div
@@ -506,13 +513,13 @@ export function AdminOrdersSection({
     <section
       id="administration"
       aria-label="Espace administrateur des commandes"
-      className="py-10 lg:py-14 bg-[#0b2247] flex-1"
+      className="py-10 lg:py-14 bg-[#07555b] flex-1"
     >
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 space-y-6">
         {/* Top Bar Contract: Breadcrumb on left, concise actions on right */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-blue-800/80">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 bg-[#053f44]/85 border border-white/15 rounded-xl shadow-lg shadow-slate-950/25">
           <div>
-            <p className="text-xs font-medium text-blue-200 mb-1.5">
+            <p className="text-xs font-medium text-teal-100 mb-1.5">
               Campus Concentrix / Administration / Base de données ({user.email})
             </p>
             <h1
@@ -571,10 +578,10 @@ export function AdminOrdersSection({
           </div>
         )}
 
-        {/* 4-Column Flat KPI Strip (single elevation, hairline dividers) */}
+        {/* 5-Column Flat KPI Strip (single elevation, hairline dividers) */}
         <div
           data-testid="admin-kpi-strip"
-          className="bg-white border border-blue-200 rounded-xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-blue-200"
+          className="bg-white border border-blue-200 rounded-xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-blue-200"
         >
           <div className="p-5">
             <p className="text-xs font-medium text-slate-500">Total commandes</p>
@@ -610,6 +617,15 @@ export function AdminOrdersSection({
               className="mt-1 font-mono text-2xl font-semibold text-slate-900 tabular-nums"
             >
               {stats.servedCount}
+            </p>
+          </div>
+          <div className="p-5 sm:col-span-2 lg:col-span-1">
+            <p className="text-xs font-medium text-slate-500">Prix total des plats réservés</p>
+            <p
+              data-testid="admin-stat-total-price"
+              className="mt-1 font-mono text-2xl font-bold text-[#1e40af] tabular-nums"
+            >
+              {formatFrancs(stats.totalRevenueTTC)}
             </p>
           </div>
         </div>
@@ -695,7 +711,7 @@ export function AdminOrdersSection({
         </div>
 
         {/* Orders Table / Empty State */}
-        {orders.length === 0 ? (
+        {dishOrders.length === 0 ? (
           <div
             data-testid="admin-empty-all"
             className="bg-white border border-blue-200 rounded-xl p-10 text-center space-y-4"
@@ -801,6 +817,12 @@ export function AdminOrdersSection({
                           {ORDER_TYPE_LABELS[order.type]}
                           <div className="font-mono text-[11px] text-slate-500 tabular-nums mt-0.5">
                             {order.itemCount} art.
+                            {(order.type === 'plat' || order.type === 'plateau') && (
+                              <span className="text-[#1e40af] font-semibold">
+                                {' '}
+                                · {formatFrancs(order.totalTTC ?? order.itemCount * DISH_UNIT_PRICE_FR)}
+                              </span>
+                            )}
                           </div>
                         </td>
 
@@ -917,6 +939,12 @@ export function AdminOrdersSection({
                         ID {dishCodeLabel}
                       </span>{' '}
                       · {order.scheduleLabel} · {formatDateTime(order.createdAt)}
+                      {(order.type === 'plat' || order.type === 'plateau') && (
+                        <span className="font-mono font-semibold text-[#1e40af]">
+                          {' '}
+                          · {formatFrancs(order.totalTTC ?? order.itemCount * DISH_UNIT_PRICE_FR)}
+                        </span>
+                      )}
                     </div>
 
                     <div className="flex items-center justify-between gap-2 pt-1">
@@ -1048,11 +1076,27 @@ export function AdminOrdersSection({
                           </p>
                           <p className="text-xs text-slate-500">{item.optionLabel}</p>
                         </div>
+                        <span className="font-mono text-xs font-semibold text-[#1e40af] tabular-nums whitespace-nowrap shrink-0">
+                          {formatFrancs((item.unitPrice || DISH_UNIT_PRICE_FR) * item.quantity)}
+                        </span>
                       </li>
                     ))}
                   </ul>
                 ) : (
                   <p className="text-slate-900 font-medium">{selectedOrder.summary}</p>
+                )}
+
+                {(selectedOrder.type === 'plat' || selectedOrder.type === 'plateau') && (
+                  <div className="mt-3 px-3.5 py-2.5 bg-blue-50/70 border border-blue-200 rounded-lg flex items-baseline justify-between text-sm">
+                    <span className="font-semibold text-slate-900">
+                      Prix total des plats réservés
+                    </span>
+                    <span className="font-mono font-bold text-[#1e40af] tabular-nums">
+                      {formatFrancs(
+                        selectedOrder.totalTTC ?? selectedOrder.itemCount * DISH_UNIT_PRICE_FR
+                      )}
+                    </span>
+                  </div>
                 )}
 
                 {selectedOrder.notes && (

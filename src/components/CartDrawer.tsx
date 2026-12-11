@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
-import { TIME_SLOTS } from '../data/menuData';
+import { DISH_UNIT_PRICE_FR, TIME_SLOTS } from '../data/menuData';
 import {
   type CartItem,
   calculateCartTotals,
   type FieldErrors,
+  formatFrancs,
   generateReferenceCode,
   validateOrderForm,
 } from '../utils/restaurantLogic';
@@ -208,9 +209,18 @@ export function CartDrawer({
                   <dd className="font-medium text-slate-900">{lastOrder.department}</dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-slate-500">Articles réservés</dt>
+                  <dt className="text-slate-500">Plats réservés</dt>
                   <dd className="font-mono font-semibold text-slate-900 tabular-nums">
                     {lastOrder.itemCount}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2 pt-2 border-t border-emerald-200/80">
+                  <dt className="font-semibold text-slate-900">Prix total des plats réservés</dt>
+                  <dd
+                    data-testid="order-confirmation-total"
+                    className="font-mono font-bold text-[#1e40af] tabular-nums"
+                  >
+                    {formatFrancs(lastOrder.totalTTC)}
                   </dd>
                 </div>
               </dl>
@@ -248,6 +258,12 @@ export function CartDrawer({
                         {entry.item.name}
                       </h3>
                       <p className="text-xs text-slate-500 mt-0.5">{entry.optionLabel}</p>
+                      <p className="text-xs font-mono font-semibold text-[#1e40af] mt-1 tabular-nums">
+                        {formatFrancs(entry.unitPrice)} / plat
+                        {entry.quantity > 1
+                          ? ` · Sous-total ${formatFrancs(entry.unitPrice * entry.quantity)}`
+                          : ''}
+                      </p>
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -284,15 +300,26 @@ export function CartDrawer({
               </ul>
 
               {/* Summary */}
-              <div className="space-y-1.5 text-sm">
+              <div className="space-y-2 text-sm">
                 <div className="flex justify-between text-slate-600">
-                  <span>Prise en charge</span>
-                  <span>Restauration d’entreprise Concentrix</span>
+                  <span>Tarif unitaire</span>
+                  <span className="font-mono font-medium text-slate-900 tabular-nums">
+                    {formatFrancs(DISH_UNIT_PRICE_FR)} / plat
+                  </span>
                 </div>
-                <div className="flex justify-between text-base font-semibold text-slate-900 pt-2 border-t border-slate-200">
-                  <span>Articles sur le plateau</span>
-                  <span data-testid="cart-total" className="font-mono tabular-nums">
+                <div className="flex justify-between text-slate-600">
+                  <span>Plats réservés sur le plateau</span>
+                  <span data-testid="cart-total" className="font-mono font-medium text-slate-900 tabular-nums">
                     {totals.itemCount}
+                  </span>
+                </div>
+                <div className="flex justify-between items-baseline text-base font-semibold text-slate-900 pt-2.5 border-t border-slate-200">
+                  <span>Prix total des plats réservés</span>
+                  <span
+                    data-testid="cart-total-price"
+                    className="font-mono text-lg font-bold text-[#1e40af] tabular-nums"
+                  >
+                    {formatFrancs(totals.totalTTC)}
                   </span>
                 </div>
               </div>
@@ -462,7 +489,7 @@ export function CartDrawer({
                   >
                     {isSubmitting
                       ? 'Enregistrement en base...'
-                      : `Valider ma commande (${totals.itemCount} article${totals.itemCount > 1 ? 's' : ''})`}
+                      : `Valider ma commande (${totals.itemCount} plat${totals.itemCount > 1 ? 's' : ''} · ${formatFrancs(totals.totalTTC)})`}
                   </button>
                 )}
               </form>

@@ -75,3 +75,39 @@ test('AdminCodeService prioritizes configured ADMIN_ACCESS_CODE environment secr
   const envAccepted = service.verifyCode('SECRET-ENV-2026', 'ip-env', 2000);
   assert.equal(envAccepted.ok, true);
 });
+
+test('AdminCodeService validates configured 123456 access code and rejects wrong codes', () => {
+  const service = new AdminCodeService({
+    sessionSecret: 'test-session-secret',
+    getEnvCode: () => '123456',
+  });
+
+  assert.equal(service.getMode(), 'env');
+
+  const wrong = service.verifyCode('654321', 'ip-admin', 1000);
+  assert.equal(wrong.ok, false);
+  if (!wrong.ok) assert.equal(wrong.status, 401);
+
+  const valid = service.verifyCode('123456', 'ip-admin', 2000);
+  assert.equal(valid.ok, true);
+  if (valid.ok) {
+    assert.equal(service.verifyToken(valid.token, 2500), true);
+  }
+});
+
+test('AdminCodeService enforces 20-second token expiration when tokenTtlMs is 20000', () => {
+  const service = new AdminCodeService({
+    sessionSecret: 'test-session-secret',
+    getEnvCode: () => '123456',
+    tokenTtlMs: 20_000,
+  });
+
+  const issuedAt = 10_000;
+  const result = service.verifyCode('123456', 'ip-ttl', issuedAt);
+  assert.equal(result.ok, true);
+  if (result.ok) {
+    assert.equal(result.expiresAt, issuedAt + 20_000);
+    assert.equal(service.verifyToken(result.token, issuedAt + 19_999), true);
+    assert.equal(service.verifyToken(result.token, issuedAt + 20_000), false);
+  }
+});

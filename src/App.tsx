@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
 import {
+  DISH_UNIT_PRICE_FR,
   MENU_ITEMS,
   type MenuCategory,
   type MenuItem,
@@ -52,6 +53,7 @@ import { Footer } from './components/Footer';
 import { AdminOrdersSection } from './components/AdminOrdersSection';
 
 const CART_STORAGE_KEY = 'concentrix_restaurant_cart_v1';
+const ADMIN_CODE_REAUTH_MS = 20_000;
 
 export default function App() {
   const [cart, setCart] = useState<CartItem[]>(() => {
@@ -59,7 +61,13 @@ export default function App() {
       const saved = window.localStorage.getItem(CART_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
+        if (Array.isArray(parsed)) {
+          return parsed.map((entry) => ({
+            ...entry,
+            unitPrice: DISH_UNIT_PRICE_FR,
+            item: entry?.item ? { ...entry.item, price: DISH_UNIT_PRICE_FR } : entry?.item,
+          }));
+        }
       }
     } catch {
       // Ignore storage errors
@@ -134,6 +142,17 @@ export default function App() {
     const timer = window.setTimeout(() => setDbSyncNotice(null), 3500);
     return () => window.clearTimeout(timer);
   }, [dbSyncNotice]);
+
+  // Require re-entering the administration access code every 20 seconds
+  useEffect(() => {
+    if (!adminCodeToken) return;
+    const timer = window.setTimeout(() => {
+      setAdminCodeToken(null);
+      setAdminOrders([]);
+      setAdminCodeError('Délai de 20 secondes écoulé — veuillez saisir le code d’accès.');
+    }, ADMIN_CODE_REAUTH_MS);
+    return () => window.clearTimeout(timer);
+  }, [adminCodeToken]);
 
   // Listen to Firebase Auth changes & resolve admin privileges
   useEffect(() => {
@@ -260,32 +279,6 @@ export default function App() {
       }
     }
   }, [isAdmin, adminCodeVerified, user, adminOrders, effectiveCatalog]);
-
-  const employeeOrders: EmployeeMealOrderRecord[] = useMemo(() => {
-    if (!user || !user.emailVerified) return [];
-    const source = isAdmin ? adminOrders : userReservations;
-
-    return source
-      .filter((order) => order.type === 'plat')
-      .map((order) => {
-        const matchedDish = MENU_ITEMS.find((d) => d.id === order.dishId);
-        return {
-          reference: order.reference,
-          employeeId: order.employeeId ?? 'CNX-0000',
-          day: order.day ?? 'Lundi',
-          timeSlot: order.scheduleLabel.includes('·')
-            ? order.scheduleLabel.split('·').slice(1).join('·').trim()
-            : order.scheduleLabel,
-          dishId: order.dishId ?? 'thiep',
-          dishName: order.summary || matchedDish?.name || 'Plat réservé',
-          unitPrice: matchedDish?.price ?? 0,
-          allergens: matchedDish?.allergens ?? [],
-          autoVerificationStatus: order.autoVerificationStatus,
-          adminVerified: order.adminVerified,
-          createdAt: order.createdAt,
-        };
-      });
-  }, [user, isAdmin, adminOrders, userReservations]);
 
   const filteredItems = useMemo(
     () => filterMenuItems(MENU_ITEMS, { day: selectedDay, category, dietary: 'all', search }),
@@ -565,7 +558,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#0b2247] text-slate-50">
+    <div className="min-h-screen flex flex-col bg-[#07555b] text-white">
       <Navbar
         cartCount={totals.itemCount}
         activeView={activeView}
@@ -628,9 +621,9 @@ export default function App() {
               isSubmitting={isSubmittingBooking}
               submitError={bookingSubmitError}
               onSignIn={handleSignIn}
-              employeeOrders={employeeOrders}
+              cartItemCount={totals.itemCount}
+              cartTotalPrice={totals.totalTTC}
               onRegisterEmployeeOrder={handleRegisterEmployeeOrder}
-              onDeleteEmployeeOrder={handleDeleteOrderEverywhere}
             />
           </>
         )}

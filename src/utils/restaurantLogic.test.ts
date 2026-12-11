@@ -1,14 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MENU_ITEMS, WEEKDAYS, WEEKLY_MENU } from '../data/menuData';
+import { DISH_UNIT_PRICE_FR, MENU_ITEMS, WEEKDAYS, WEEKLY_MENU } from '../data/menuData';
 import {
   addItemToCart,
   calculateCartTotals,
   computeAdminOrderStats,
+  computeReservedDishesTotal,
   deleteAdminOrder,
   filterAdminOrders,
   filterMenuItems,
-  formatEuro,
+  formatFrancs,
   formatOrdersCsv,
   generateReferenceCode,
   INITIAL_ADMIN_ORDERS,
@@ -42,7 +43,8 @@ test('WEEKLY_MENU covers all 5 weekdays and includes THIEP, MAFE, YASSA, MBAXALO
     for (const dish of dayMenu.dishes) {
       assert.ok(dish.name.length > 0);
       assert.ok(dish.description.length > 0);
-      assert.ok(dish.price > 0);
+      assert.equal(dish.price, DISH_UNIT_PRICE_FR);
+      assert.equal(dish.price, 1000);
       assert.equal(dish.hasAllergens, dish.allergens.length > 0);
     }
   }
@@ -85,26 +87,24 @@ test('filterMenuItems filters by weekday, category, dietary preference (includin
   assert.equal(gfMains[0].id, 'thiep');
 });
 
-test('cart operations add variants, step quantities, remove items, and compute TTC/HT totals', () => {
+test('cart operations add variants, step quantities, remove items, and compute total in francs (1000 fr/plat)', () => {
   const mafe = MENU_ITEMS.find((item) => item.id === 'mafe')!;
   let cart = addItemToCart([], mafe, 'Accompagnement riz blanc parfumé');
   assert.equal(cart.length, 1);
-  assert.equal(cart[0].unitPrice, 15.8);
+  assert.equal(cart[0].unitPrice, 1000);
   assert.equal(cart[0].quantity, 1);
 
   cart = addItemToCart(cart, mafe, 'Supplément légumes racines rôtis');
   assert.equal(cart.length, 2);
-  assert.equal(cart[1].unitPrice, 17.3);
+  assert.equal(cart[1].unitPrice, 1000);
 
   cart = updateCartItemQuantity(cart, cart[0].cartKey, 1);
   assert.equal(cart[0].quantity, 2);
 
   const totals = calculateCartTotals(cart);
   assert.equal(totals.itemCount, 3);
-  assert.equal(totals.totalTTC, 48.9);
-  assert.equal(totals.subtotalHT, 44.45);
-  assert.equal(totals.tva, 4.45);
-  assert.equal(formatEuro(totals.totalTTC), '48,90 €');
+  assert.equal(totals.totalTTC, 3000);
+  assert.equal(formatFrancs(totals.totalTTC), '3000 fr');
 
   cart = updateCartItemQuantity(cart, cart[1].cartKey, -1);
   assert.equal(cart.length, 1);
@@ -207,13 +207,21 @@ test('admin order filtering, stats calculation, status transition, deletion, and
   assert.equal(stats.pendingCount, 1);
   assert.equal(stats.inProgressOrReadyCount, 2);
   assert.equal(stats.servedCount, 2);
-  assert.equal(stats.totalRevenueTTC, 46.2);
+  assert.equal(stats.totalRevenueTTC, 3000);
+  assert.equal(
+    computeReservedDishesTotal([
+      { itemCount: 2, type: 'plateau', status: 'en_attente' },
+      { itemCount: 1, type: 'plat', status: 'prete' },
+      { itemCount: 1, type: 'plat', status: 'annulee' },
+    ]),
+    3000
+  );
 
   const updated = updateAdminOrderStatus(INITIAL_ADMIN_ORDERS, 'CNX-2026-0412', 'annulee');
   assert.equal(updated.find((o) => o.reference === 'CNX-2026-0412')?.status, 'annulee');
   const statsAfterCancel = computeAdminOrderStats(updated);
   assert.equal(statsAfterCancel.cancelledCount, 1);
-  assert.equal(statsAfterCancel.totalRevenueTTC, 30.7);
+  assert.equal(statsAfterCancel.totalRevenueTTC, 2000);
 
   const afterDelete = deleteAdminOrder(updated, 'CNX-2026-0412');
   assert.equal(afterDelete.length, 4);
@@ -221,6 +229,7 @@ test('admin order filtering, stats calculation, status transition, deletion, and
   const csv = formatOrdersCsv(INITIAL_ADMIN_ORDERS);
   assert.ok(csv.startsWith('"Référence";') || csv.startsWith('Référence;'));
   assert.ok(csv.includes('CNX-2026-0412'));
+  assert.ok(csv.includes('1000 fr'));
   assert.equal(csv.includes('€'), false);
 });
 

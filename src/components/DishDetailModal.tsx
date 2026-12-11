@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Minus, Plus, X } from 'lucide-react';
 import type { MenuItem } from '../data/menuData';
+import { formatFrancs } from '../utils/restaurantLogic';
 import { DishImage } from './DishImage';
 
 interface DishDetailModalProps {
@@ -77,10 +78,15 @@ export function DishDetailModal({ dish, onClose, onAddToCart }: DishDetailModalP
             </div>
           )}
 
-          <div>
-            <h3 id="dish-modal-title" className="font-display text-2xl font-semibold text-slate-900">
-              {dish.name}
-            </h3>
+          <div className="relative z-10">
+            <div className="flex items-baseline justify-between gap-3">
+              <h3 id="dish-modal-title" className="font-display text-2xl font-semibold text-slate-900">
+                {dish.name}
+              </h3>
+              <span className="font-mono text-base font-bold text-[#1e40af] tabular-nums whitespace-nowrap shrink-0">
+                {formatFrancs(dish.price)}
+              </span>
+            </div>
             <p className="mt-2 text-sm text-slate-600 leading-relaxed">{dish.description}</p>
             <p className="mt-2 text-xs text-slate-500">{dish.provenance}</p>
           </div>
@@ -170,9 +176,9 @@ export function DishDetailModal({ dish, onClose, onAddToCart }: DishDetailModalP
               onAddToCart(dish, selectedOption || 'Standard', quantity);
               onClose();
             }}
-            className="flex-1 sm:flex-initial px-5 py-2.5 min-h-[44px] bg-[#005F6B] hover:bg-[#004A54] text-white text-sm font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+            className="flex-1 sm:flex-initial px-5 py-2.5 min-h-[44px] bg-[#86efac] hover:bg-[#4ade80] border border-[#4ade80] text-[#052e16] text-sm font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer"
           >
-            Ajouter au plateau{quantity > 1 ? ` (×${quantity})` : ''}
+            Ajouter au plateau{quantity > 1 ? ` (×${quantity})` : ''} · {formatFrancs(dish.price * quantity)}
           </button>
         </div>
       </div>

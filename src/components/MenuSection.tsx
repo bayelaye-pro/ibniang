@@ -5,6 +5,7 @@ import {
   type MenuItem,
   type WeekdayKey,
 } from '../data/menuData';
+import { formatFrancs } from '../utils/restaurantLogic';
 import { DishImage } from './DishImage';
 
 interface MenuSectionProps {
@@ -51,12 +52,15 @@ export function MenuSection({
   const activeDayMeta = WEEKLY_MENU.find((entry) => entry.day === selectedDay);
 
   return (
-    <section id="la-carte" className="py-16 lg:py-20 bg-[#0b2247] border-b border-blue-800/80">
+    <section
+      id="la-carte"
+      className="py-16 lg:py-20 bg-[#07555b] border-b border-white/15"
+    >
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
         {/* Section Heading */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8 bg-[#053f44]/85 border border-white/15 rounded-xl p-5 sm:p-6 shadow-lg shadow-slate-950/25">
           <div>
-            <p className="text-sm font-semibold text-blue-300 mb-2">
+            <p className="text-sm font-medium text-teal-100 mb-2">
               Menu hebdomadaire · Semaine du 7 au 11 décembre
             </p>
             <h2
@@ -66,7 +70,7 @@ export function MenuSection({
               La carte de la semaine & allergènes
             </h2>
           </div>
-          <p className="text-sm text-blue-100 max-w-md">
+          <p className="text-sm text-teal-50 max-w-md">
             Consultez les plats jour par jour, vérifiez les allergènes déclarés et ajoutez vos
             choix au plateau ou réservez un créneau collaborateur.
           </p>
@@ -77,7 +81,7 @@ export function MenuSection({
           <div
             role="group"
             aria-label="Sélectionner un jour de la semaine"
-            className="flex flex-wrap items-center gap-1.5 p-1 bg-[#102c5a] border border-blue-800 rounded-xl"
+            className="flex flex-wrap items-center gap-1.5 p-1 bg-[#0b2247] border border-blue-900 rounded-xl"
           >
             <button
               type="button"
@@ -112,7 +116,7 @@ export function MenuSection({
           </div>
 
           {activeDayMeta && (
-            <p className="text-xs font-medium text-blue-200">
+            <p className="text-xs font-medium text-teal-50 bg-[#053f44]/85 border border-white/15 rounded-lg px-3 py-1.5">
               Thème du {activeDayMeta.day.toLowerCase()} :{' '}
               <span className="text-white font-semibold">{activeDayMeta.theme}</span>
             </p>
@@ -208,11 +212,11 @@ export function MenuSection({
             {/* Signature Photo Cards */}
             {showFeaturedGrid && (
               <div>
-                <div className="flex items-baseline justify-between mb-7">
+                <div className="flex items-baseline justify-between mb-7 bg-[#053f44]/85 border border-white/15 rounded-lg px-4 py-2.5">
                   <h3 className="font-sans text-base font-semibold text-white">
                     Plats de la semaine en images
                   </h3>
-                  <span className="text-xs text-blue-200 font-mono tabular-nums">
+                  <span className="text-xs text-teal-100 font-mono tabular-nums">
                     {featuredItems.length} plat{featuredItems.length > 1 ? 's' : ''} à la carte
                   </span>
                 </div>
@@ -247,22 +251,30 @@ export function MenuSection({
                           />
                         </button>
 
-                        <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+                        <div className="relative z-10 p-5 flex-1 flex flex-col justify-between gap-4">
                           <div>
-                            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-slate-500 mb-1.5">
-                              <span className="whitespace-nowrap">{item.category}</span>
-                              <span aria-hidden="true">·</span>
-                              <span className="font-mono tabular-nums whitespace-nowrap">
-                                {item.prepMinutes} min
+                            <div className="flex items-center justify-between gap-2 mb-1.5">
+                              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-slate-500">
+                                <span className="whitespace-nowrap">{item.category}</span>
+                                <span aria-hidden="true">·</span>
+                                <span className="font-mono tabular-nums whitespace-nowrap">
+                                  {item.prepMinutes} min
+                                </span>
+                                {dietaryText && (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    <span className="text-[#005F6B] font-medium whitespace-nowrap">
+                                      {dietaryText}
+                                    </span>
+                                  </>
+                                )}
+                              </div>
+                              <span
+                                data-testid={`menu-price-${item.id}`}
+                                className="font-mono text-sm font-bold text-[#1e40af] tabular-nums whitespace-nowrap shrink-0"
+                              >
+                                {formatFrancs(item.price)}
                               </span>
-                              {dietaryText && (
-                                <>
-                                  <span aria-hidden="true">·</span>
-                                  <span className="text-[#005F6B] font-medium whitespace-nowrap">
-                                    {dietaryText}
-                                  </span>
-                                </>
-                              )}
                             </div>
 
                             <h4 className="text-base font-semibold text-slate-900 leading-snug mb-1.5">
@@ -319,7 +331,7 @@ export function MenuSection({
                               type="button"
                               onClick={() => onQuickAdd(item)}
                               aria-label={`Ajouter ${item.name} au plateau`}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-semibold text-[#1e40af] bg-blue-100 hover:bg-[#1d4ed8] hover:text-white rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-semibold text-[#052e16] bg-[#86efac] hover:bg-[#4ade80] border border-[#4ade80] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                             >
                               <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                               <span>Ajouter</span>
@@ -381,7 +393,7 @@ export function MenuSection({
                             />
                           </button>
                         )}
-                        <div className="min-w-0 flex-1">
+                        <div className="relative z-10 min-w-0 flex-1">
                           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                             <button
                               type="button"
@@ -427,7 +439,10 @@ export function MenuSection({
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-end gap-2 shrink-0">
+                      <div className="flex items-center justify-end gap-2.5 shrink-0">
+                        <span className="font-mono text-sm font-bold text-[#1e40af] tabular-nums whitespace-nowrap mr-1">
+                          {formatFrancs(item.price)}
+                        </span>
                         <button
                           type="button"
                           onClick={() => onSelectDish(item)}
@@ -440,7 +455,7 @@ export function MenuSection({
                           type="button"
                           onClick={() => onQuickAdd(item)}
                           aria-label={`Ajouter ${item.name} au plateau`}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] text-xs font-semibold text-white bg-[#1d4ed8] hover:bg-[#1e40af] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] text-xs font-semibold text-[#052e16] bg-[#86efac] hover:bg-[#4ade80] border border-[#4ade80] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           <span>Ajouter</span>

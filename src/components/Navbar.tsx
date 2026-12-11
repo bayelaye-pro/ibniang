@@ -42,7 +42,7 @@ export function Navbar({ cartCount, onOpenCart, activeView, onNavigate }: Navbar
         {/* Zone 2: Single-line navigation links */}
         <nav
           aria-label="Navigation principale"
-          className="hidden md:flex items-center gap-7 text-sm font-semibold text-slate-950"
+          className="hidden md:flex items-center gap-3 text-sm font-semibold text-white"
         >
           {NAV_LINKS.map((link) => {
             const isAdminActive = link.href === '#administration' && activeView === 'admin';
@@ -52,11 +52,9 @@ export function Navbar({ cartCount, onOpenCart, activeView, onNavigate }: Navbar
                 href={link.href}
                 onClick={(e) => handleLinkClick(e, link.href)}
                 aria-current={isAdminActive ? 'page' : undefined}
-                className={`whitespace-nowrap shrink-0 py-1 hover:text-slate-900 border-b transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-slate-950 ${
-                  isAdminActive
-                    ? 'text-slate-950 border-slate-950 font-bold'
-                    : 'border-transparent hover:border-slate-950'
-                } ${link.href === '#reserver' ? 'bg-[#f50c0c] text-[#f1e7e4]' : ''}`}
+                className={`whitespace-nowrap shrink-0 px-3.5 py-1.5 rounded-lg bg-[#0b2247] hover:bg-[#1e3a8a] text-white hover:text-white transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950 ${
+                  isAdminActive ? 'ring-2 ring-white/80 font-bold' : ''
+                }`}
               >
                 {link.label}
               </a>
@@ -98,18 +96,24 @@ export function Navbar({ cartCount, onOpenCart, activeView, onNavigate }: Navbar
       {mobileMenuOpen && (
         <nav
           aria-label="Navigation mobile"
-          className="md:hidden border-t border-orange-600/80 bg-[#fb923c] px-4 py-3 flex flex-col gap-1"
+          className="md:hidden border-t border-orange-600/80 bg-[#fb923c] px-4 py-3 flex flex-col gap-2"
         >
-          {NAV_LINKS.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              onClick={(e) => handleLinkClick(e, link.href)}
-              className="py-2.5 px-3 text-sm font-semibold text-slate-950 hover:bg-orange-300/60 rounded-lg"
-            >
-              {link.label}
-            </a>
-          ))}
+          {NAV_LINKS.map((link) => {
+            const isAdminActive = link.href === '#administration' && activeView === 'admin';
+            return (
+              <a
+                key={link.href}
+                href={link.href}
+                onClick={(e) => handleLinkClick(e, link.href)}
+                aria-current={isAdminActive ? 'page' : undefined}
+                className={`py-2.5 px-3.5 text-sm font-semibold bg-[#0b2247] hover:bg-[#1e3a8a] text-white rounded-lg transition-colors ${
+                  isAdminActive ? 'ring-2 ring-white/80 font-bold' : ''
+                }`}
+              >
+                {link.label}
+              </a>
+            );
+          })}
         </nav>
       )}
     </header>

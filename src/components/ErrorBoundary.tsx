@@ -48,7 +48,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       }
 
       return (
-        <div className="min-h-screen bg-[#0b2247] flex items-center justify-center p-6">
+        <div className="min-h-screen bg-[#07555b] flex items-center justify-center p-6">
           <div className="max-w-md w-full bg-white border border-blue-300/30 rounded-xl p-6 space-y-4 shadow-2xl">
             <p className="text-xs font-mono font-semibold text-red-700">
               Incident de synchronisation

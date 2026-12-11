@@ -1,5 +1,9 @@
+import { useEffect, useRef } from 'react';
 import { ArrowRight } from 'lucide-react';
+import Typed from 'typed.js';
 import { DishImage } from './DishImage';
+
+const HERO_TYPED_TITLE = 'La table Concentrix, cuisinée chaque matin.';
 
 const HIGHLIGHTS = [
   {
@@ -21,29 +25,59 @@ const HIGHLIGHTS = [
 ];
 
 export function HeroSection() {
+  const typedRef = useRef<HTMLSpanElement | null>(null);
+
+  useEffect(() => {
+    const el = typedRef.current;
+    if (!el) return;
+
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      el.textContent = HERO_TYPED_TITLE;
+      return;
+    }
+
+    const typed = new Typed(el, {
+      strings: [HERO_TYPED_TITLE],
+      typeSpeed: 100,
+      backSpeed: 100,
+      backDelay: 1000,
+      loop: true,
+    });
+
+    return () => {
+      typed.destroy();
+    };
+  }, []);
+
   return (
     <section
       id="accueil"
-      className="bg-gradient-to-b from-[#081a38] via-[#0b2247] to-[#0b2247] border-b border-blue-800/80"
+      className="bg-[#07555b] border-b border-white/15"
     >
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-10 pb-12 lg:pt-14 lg:pb-16">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_500px] gap-8 lg:gap-12 items-center">
           {/* Left editorial proposition */}
-          <div className="lg:col-span-5 flex flex-col justify-between py-2">
+          <div className="flex flex-col justify-center py-2">
             <div>
-              <p className="text-sm font-semibold text-blue-300 mb-4">
+              <p className="text-sm font-medium text-blue-100 mb-4">
                 Campus Concentrix · Restauration d’entreprise
               </p>
               <h1
-                className="animate-title-float font-display font-semibold tracking-tight text-[#ff7a18] leading-[1.08] mb-5 drop-shadow-[0_12px_22px_rgba(3,10,28,0.65)]"
+                aria-label={HERO_TYPED_TITLE}
+                className="animate-title-float relative grid grid-cols-1 font-display font-semibold tracking-tight text-[#ff7a18] bg-[#091c3a]/85 border border-blue-400/25 px-5 py-4 rounded-xl leading-[1.08] mb-5 shadow-xl shadow-slate-950/35"
                 style={{
-                  fontSize: 'clamp(2.25rem, 3.8vw, 3.5rem)',
+                  fontSize: 'clamp(2.15rem, 3.6vw, 3.25rem)',
                   textWrap: 'balance',
                 }}
               >
-                La table Concentrix, cuisinée chaque matin.
+                <span className="col-start-1 row-start-1 invisible select-none" aria-hidden="true">
+                  {HERO_TYPED_TITLE}
+                </span>
+                <span className="col-start-1 row-start-1" aria-hidden="true">
+                  <span ref={typedRef} className="multiple-text" />
+                </span>
               </h1>
-              <p className="text-base text-blue-100 leading-relaxed max-w-[46ch] mb-8">
+              <p className="text-base text-blue-50 leading-relaxed max-w-[46ch] mb-8">
                 Une cuisine de saison préparée sur place pour les collaborateurs et invités du
                 campus : déjeuners à l’assiette et commandes au comptoir.
               </p>
@@ -52,7 +86,7 @@ export function HeroSection() {
             <div className="flex flex-wrap items-center gap-5">
               <a
                 href="#la-carte"
-                className="inline-flex items-center gap-2 px-5 py-3 min-h-[44px] text-sm font-semibold text-white bg-[#2563eb] hover:bg-[#1d4ed8] rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 shadow-lg shadow-slate-950/30"
+                className="inline-flex items-center gap-2 px-5 py-3 min-h-[44px] text-sm font-semibold text-white bg-[#0b2247] hover:bg-[#1e3a8a] border border-blue-400/30 rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 shadow-lg shadow-slate-950/35"
               >
                 <span>Découvrir la carte du jour</span>
                 <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -61,22 +95,22 @@ export function HeroSection() {
           </div>
 
           {/* Right hero visual */}
-          <div className="lg:col-span-7">
+          <div className="flex items-center justify-center py-4">
             <DishImage
               src="/src/assets/images/hero_concentrix_dining_1796624746072.jpg"
               alt="Grande salle de restauration du campus Concentrix avec comptoir de cuisine ouverte"
-              aspectClass="aspect-[16/10] lg:aspect-auto lg:h-full lg:min-h-[400px]"
-              className="rounded-xl border border-blue-800/80 shadow-2xl shadow-slate-950/40"
+              aspectClass=""
+              className="hero-restaurant-image shrink-0"
             />
           </div>
         </div>
 
         {/* Full-width 4-column service strip below hero split */}
-        <div className="mt-10 pt-8 border-t border-blue-800/80 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="mt-10 bg-[#053f44]/85 border border-white/15 rounded-xl p-5 sm:p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 shadow-lg shadow-slate-950/25">
           {HIGHLIGHTS.map((item) => (
             <div key={item.title} className="flex flex-col gap-1">
               <h2 className="font-sans text-sm font-semibold text-white">{item.title}</h2>
-              <p className="text-sm text-blue-200">{item.detail}</p>
+              <p className="text-sm text-teal-100">{item.detail}</p>
             </div>
           ))}
         </div>
