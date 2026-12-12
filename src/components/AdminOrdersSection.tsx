@@ -4,9 +4,9 @@ import {
   ArrowLeft,
   CheckCircle2,
   Database,
-  Download,
   Eye,
   EyeOff,
+  FileSpreadsheet,
   KeyRound,
   Lock,
   LogOut,
@@ -17,10 +17,12 @@ import {
 } from 'lucide-react';
 import { DISH_UNIT_PRICE_FR } from '../data/menuData';
 import type { AdminCodeMode } from '../services/adminCodeApi';
+import { createOrdersExcelArrayBuffer } from '../utils/excelExport';
 import {
   type AdminOrderRecord,
   type AdminOrderStatus,
   type AdminOrderType,
+  applyElapsedTimeOrderStatuses,
   AUTO_VERIFICATION_LABELS,
   type AutoVerificationStatus,
   type CatalogDishForVerification,
@@ -28,7 +30,6 @@ import {
   type FieldErrors,
   filterAdminOrders,
   formatFrancs,
-  formatOrdersCsv,
   ORDER_STATUS_LABELS,
   ORDER_TYPE_LABELS,
   validateAdminAccessCodeInput,
@@ -136,10 +137,22 @@ export function AdminOrdersSection({
   const [statusFilter, setStatusFilter] = useState<AdminOrderStatus | 'all'>('all');
   const [search, setSearch] = useState('');
   const [selectedOrderRef, setSelectedOrderRef] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const dishOrders = useMemo(
-    () => orders.filter((order) => order.type === 'plat' || order.type === 'plateau'),
-    [orders]
+    () =>
+      applyElapsedTimeOrderStatuses(
+        orders.filter((order) => order.type === 'plat' || order.type === 'plateau'),
+        nowMs
+      ),
+    [orders, nowMs]
   );
 
   const stats = useMemo(() => computeAdminOrderStats(dishOrders), [dishOrders]);
@@ -181,13 +194,15 @@ export function AdminOrdersSection({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [selectedOrder]);
 
-  const handleExportCsv = () => {
-    const csvContent = formatOrdersCsv(filteredOrders);
-    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+  const handleExportExcel = () => {
+    const excelBuffer = createOrdersExcelArrayBuffer(filteredOrders);
+    const blob = new Blob([excelBuffer], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', 'concentrix-commandes-restaurant.csv');
+    link.setAttribute('download', 'concentrix-commandes-restaurant.xlsx');
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -546,12 +561,13 @@ export function AdminOrdersSection({
             </button>
             <button
               type="button"
-              onClick={handleExportCsv}
+              onClick={handleExportExcel}
               disabled={filteredOrders.length === 0}
+              aria-label="Exporter les commandes en fichier Excel (.xlsx)"
               className="inline-flex items-center gap-2 px-3.5 py-2 min-h-[40px] text-xs sm:text-sm font-medium text-slate-700 bg-white border border-blue-200 hover:border-blue-300 hover:text-slate-900 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Exporter CSV</span>
+              <FileSpreadsheet className="w-4 h-4 shrink-0 text-[#15803d]" aria-hidden="true" />
+              <span>Exporter Excel</span>
             </button>
             <button
               type="button"

@@ -11,7 +11,7 @@ interface NavbarProps {
 
 const NAV_LINKS = [
   { href: '#la-carte', label: 'La Carte' },
-  { href: '#reserver', label: 'Réserver' },
+  { href: '#reserver', label: 'RESERVER' },
   { href: '#administration', label: 'Administration' },
 ];
 
@@ -46,6 +46,7 @@ export function Navbar({ cartCount, onOpenCart, activeView, onNavigate }: Navbar
         >
           {NAV_LINKS.map((link) => {
             const isAdminActive = link.href === '#administration' && activeView === 'admin';
+            const isReserveLink = link.href === '#reserver';
             return (
               <a
                 key={link.href}
@@ -53,8 +54,8 @@ export function Navbar({ cartCount, onOpenCart, activeView, onNavigate }: Navbar
                 onClick={(e) => handleLinkClick(e, link.href)}
                 aria-current={isAdminActive ? 'page' : undefined}
                 className={`whitespace-nowrap shrink-0 px-3.5 py-1.5 rounded-lg bg-[#0b2247] hover:bg-[#1e3a8a] text-white hover:text-white transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950 ${
-                  isAdminActive ? 'ring-2 ring-white/80 font-bold' : ''
-                }`}
+                  isReserveLink ? 'nav-reserver-btn' : ''
+                } ${isAdminActive ? 'ring-2 ring-white/80 font-bold' : ''}`}
               >
                 {link.label}
               </a>
@@ -100,6 +101,7 @@ export function Navbar({ cartCount, onOpenCart, activeView, onNavigate }: Navbar
         >
           {NAV_LINKS.map((link) => {
             const isAdminActive = link.href === '#administration' && activeView === 'admin';
+            const isReserveLink = link.href === '#reserver';
             return (
               <a
                 key={link.href}
@@ -107,8 +109,8 @@ export function Navbar({ cartCount, onOpenCart, activeView, onNavigate }: Navbar
                 onClick={(e) => handleLinkClick(e, link.href)}
                 aria-current={isAdminActive ? 'page' : undefined}
                 className={`py-2.5 px-3.5 text-sm font-semibold bg-[#0b2247] hover:bg-[#1e3a8a] text-white rounded-lg transition-colors ${
-                  isAdminActive ? 'ring-2 ring-white/80 font-bold' : ''
-                }`}
+                  isReserveLink ? 'nav-reserver-btn' : ''
+                } ${isAdminActive ? 'ring-2 ring-white/80 font-bold' : ''}`}
               >
                 {link.label}
               </a>

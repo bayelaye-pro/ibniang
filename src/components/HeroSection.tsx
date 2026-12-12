@@ -8,7 +8,7 @@ const HERO_TYPED_TITLE = 'La table Concentrix, cuisinée chaque matin.';
 const HIGHLIGHTS = [
   {
     title: 'Approvisionnement local',
-    detail: 'Producteurs partenaires à moins de 120 km',
+    detail: 'Producteurs partenaires',
   },
   {
     title: 'Service continu',
@@ -17,10 +17,6 @@ const HIGHLIGHTS = [
   {
     title: 'Livraison interne',
     detail: 'Plateaux réunion livrés en salle sous 30 min',
-  },
-  {
-    title: 'Cuisine sur site',
-    detail: 'Brigade de 12 cuisiniers et pâtisserie maison',
   },
 ];
 
@@ -105,8 +101,8 @@ export function HeroSection() {
           </div>
         </div>
 
-        {/* Full-width 4-column service strip below hero split */}
-        <div className="mt-10 bg-[#053f44]/85 border border-white/15 rounded-xl p-5 sm:p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 shadow-lg shadow-slate-950/25">
+        {/* Full-width 3-column service strip below hero split */}
+        <div className="mt-10 bg-[#053f44]/85 border border-white/15 rounded-xl p-5 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-6 shadow-lg shadow-slate-950/25">
           {HIGHLIGHTS.map((item) => (
             <div key={item.title} className="flex flex-col gap-1">
               <h2 className="font-sans text-sm font-semibold text-white">{item.title}</h2>

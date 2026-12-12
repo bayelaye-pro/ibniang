@@ -581,6 +581,40 @@ export function computeAdminOrderStats(orders: AdminOrderRecord[]): AdminOrderSt
   };
 }
 
+export const ORDER_READY_THRESHOLD_MINUTES = 30;
+export const ORDER_SERVED_THRESHOLD_MINUTES = 40;
+
+export function resolveOrderStatusByElapsedTime(
+  order: Pick<AdminOrderRecord, 'status' | 'createdAt'>,
+  nowMs = Date.now()
+): AdminOrderStatus {
+  if (order.status === 'annulee' || order.status === 'servie') {
+    return order.status;
+  }
+  const createdMs = Date.parse(order.createdAt);
+  if (!Number.isFinite(createdMs)) {
+    return order.status;
+  }
+  const elapsedMinutes = (nowMs - createdMs) / 60_000;
+  if (elapsedMinutes >= ORDER_SERVED_THRESHOLD_MINUTES) {
+    return 'servie';
+  }
+  if (elapsedMinutes >= ORDER_READY_THRESHOLD_MINUTES) {
+    return 'prete';
+  }
+  return order.status;
+}
+
+export function applyElapsedTimeOrderStatuses(
+  orders: AdminOrderRecord[],
+  nowMs = Date.now()
+): AdminOrderRecord[] {
+  return orders.map((order) => {
+    const resolvedStatus = resolveOrderStatusByElapsedTime(order, nowMs);
+    return resolvedStatus === order.status ? order : { ...order, status: resolvedStatus };
+  });
+}
+
 export function updateAdminOrderStatus(
   orders: AdminOrderRecord[],
   reference: string,

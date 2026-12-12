@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as XLSX from 'xlsx';
 import { DISH_UNIT_PRICE_FR, MENU_ITEMS, WEEKDAYS, WEEKLY_MENU } from '../data/menuData';
+import { createOrdersExcelArrayBuffer } from './excelExport';
 import {
   addItemToCart,
+  applyElapsedTimeOrderStatuses,
   calculateCartTotals,
   computeAdminOrderStats,
   computeReservedDishesTotal,
@@ -14,6 +17,7 @@ import {
   generateReferenceCode,
   INITIAL_ADMIN_ORDERS,
   removeCartItem,
+  resolveOrderStatusByElapsedTime,
   updateAdminOrderStatus,
   updateCartItemQuantity,
   validateAdminAccessCodeInput,
@@ -336,4 +340,62 @@ test('validateAdminAccessCodeInput enforces length bounds and confirmation match
   assert.ok(mismatchErr.confirmCode);
 
   assert.deepEqual(validateAdminAccessCodeInput('CNX-2026', 'CNX-2026', true), {});
+});
+
+test('resolveOrderStatusByElapsedTime marks orders prete at 30 min and servie at 40 min', () => {
+  const baseTime = Date.parse('2026-12-11T12:00:00.000Z');
+  const createdAt = '2026-12-11T12:00:00.000Z';
+
+  assert.equal(
+    resolveOrderStatusByElapsedTime({ status: 'en_attente', createdAt }, baseTime + 29 * 60_000),
+    'en_attente'
+  );
+  assert.equal(
+    resolveOrderStatusByElapsedTime({ status: 'en_attente', createdAt }, baseTime + 30 * 60_000),
+    'prete'
+  );
+  assert.equal(
+    resolveOrderStatusByElapsedTime({ status: 'en_preparation', createdAt }, baseTime + 35 * 60_000),
+    'prete'
+  );
+  assert.equal(
+    resolveOrderStatusByElapsedTime({ status: 'en_preparation', createdAt }, baseTime + 40 * 60_000),
+    'servie'
+  );
+  assert.equal(
+    resolveOrderStatusByElapsedTime({ status: 'prete', createdAt }, baseTime + 45 * 60_000),
+    'servie'
+  );
+  assert.equal(
+    resolveOrderStatusByElapsedTime({ status: 'annulee', createdAt }, baseTime + 50 * 60_000),
+    'annulee'
+  );
+
+  const updated = applyElapsedTimeOrderStatuses(
+    [
+      { ...INITIAL_ADMIN_ORDERS[0], status: 'en_attente', createdAt },
+      { ...INITIAL_ADMIN_ORDERS[1], status: 'en_preparation', createdAt: '2026-12-11T11:15:00.000Z' },
+    ],
+    baseTime + 32 * 60_000
+  );
+  assert.equal(updated[0].status, 'prete');
+  assert.equal(updated[1].status, 'servie');
+});
+
+test('createOrdersExcelArrayBuffer builds a valid normal Excel .xlsx workbook with Commandes sheet', () => {
+  const dishOrders = INITIAL_ADMIN_ORDERS.filter(
+    (order) => order.type === 'plat' || order.type === 'plateau'
+  );
+  const buffer = createOrdersExcelArrayBuffer(dishOrders);
+  assert.ok(buffer.byteLength > 0);
+
+  const wb = XLSX.read(buffer, { type: 'array' });
+  assert.deepEqual(wb.SheetNames, ['Commandes']);
+
+  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets['Commandes']);
+  assert.equal(rows.length, dishOrders.length);
+  assert.equal(rows[0]['Référence'], 'CNX-2026-0412');
+  assert.equal(rows[0]['Collaborateur'], 'Claire Moreau');
+  assert.equal(rows[0]['Quantité'], 1);
+  assert.equal(rows[0]['Montant total (fr)'], 1000);
 });

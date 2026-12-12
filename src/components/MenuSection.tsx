@@ -67,13 +67,9 @@ export function MenuSection({
               className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-white"
               style={{ textWrap: 'balance' }}
             >
-              La carte de la semaine & allergènes
+              La carte de la semaine & <span className="plats-orange-glow">PLATS</span>
             </h2>
           </div>
-          <p className="text-sm text-teal-50 max-w-md">
-            Consultez les plats jour par jour, vérifiez les allergènes déclarés et ajoutez vos
-            choix au plateau ou réservez un créneau collaborateur.
-          </p>
         </div>
 
         {/* Weekly Day Selector */}

@@ -35,6 +35,7 @@ import {
   type EmployeeMealOrderRecord,
   filterMenuItems,
   removeCartItem,
+  resolveOrderStatusByElapsedTime,
   updateCartItemQuantity,
   type VerificationReport,
   verifyReservationAgainstCatalog,
@@ -256,28 +257,44 @@ export default function App() {
     [firestoreDishes]
   );
 
-  // Automatic Admin Verification: verify newly recorded Firestore reservations once outside onSnapshot
+  // Automatic Admin Verification + 30/40 min elapsed-time status sync in Firestore
   useEffect(() => {
     if (!isAdmin || !adminCodeVerified || !user?.emailVerified || !user.email) return;
+    const adminEmail = user.email;
 
-    for (const order of adminOrders) {
-      const report = verifyReservationAgainstCatalog(order, effectiveCatalog, adminOrders);
-      const dedupeKey = `${order.reference}:${report.autoStatus}`;
+    const syncOrders = () => {
+      const now = Date.now();
+      for (const order of adminOrders) {
+        const report = verifyReservationAgainstCatalog(order, effectiveCatalog, adminOrders);
+        const resolvedStatus = resolveOrderStatusByElapsedTime(order, now);
+        const needsVerification =
+          !order.adminVerified || order.autoVerificationStatus !== report.autoStatus;
+        const needsStatusSync = resolvedStatus !== order.status;
 
-      if (
-        (!order.adminVerified || order.autoVerificationStatus !== report.autoStatus) &&
-        !autoVerifiedKeysRef.current.has(dedupeKey)
-      ) {
+        if (!needsVerification && !needsStatusSync) continue;
+
+        const dedupeKey = `${order.reference}:${report.autoStatus}:${resolvedStatus}`;
+        if (autoVerifiedKeysRef.current.has(dedupeKey)) continue;
+
         autoVerifiedKeysRef.current.add(dedupeKey);
         void updateReservationVerificationOrStatusInDb(order.reference, {
-          autoVerificationStatus: report.autoStatus,
-          adminVerified: true,
-          verifiedByEmail: user.email,
+          ...(needsVerification
+            ? {
+                autoVerificationStatus: report.autoStatus,
+                adminVerified: true,
+                verifiedByEmail: adminEmail,
+              }
+            : {}),
+          ...(needsStatusSync ? { status: resolvedStatus } : {}),
         }).catch(() => {
           autoVerifiedKeysRef.current.delete(dedupeKey);
         });
       }
-    }
+    };
+
+    syncOrders();
+    const timer = window.setInterval(syncOrders, 30_000);
+    return () => window.clearInterval(timer);
   }, [isAdmin, adminCodeVerified, user, adminOrders, effectiveCatalog]);
 
   const filteredItems = useMemo(
