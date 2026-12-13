@@ -4,7 +4,7 @@ export interface AdminCodeStatusResponse {
   mode: AdminCodeMode;
 }
 
-export interface AdminCodeAuthResponse {
+export interface AdminCodeVerifyResponse {
   verified: boolean;
   mode: AdminCodeMode;
   token: string;
@@ -22,7 +22,7 @@ export async function fetchAdminCodeStatus(): Promise<AdminCodeStatusResponse> {
   return (await response.json()) as AdminCodeStatusResponse;
 }
 
-export async function setupInitialAdminCode(code: string): Promise<AdminCodeAuthResponse> {
+export async function setupInitialAdminCode(code: string): Promise<AdminCodeVerifyResponse> {
   const response = await fetch('/api/admin/setup-code', {
     method: 'POST',
     headers: {
@@ -32,16 +32,16 @@ export async function setupInitialAdminCode(code: string): Promise<AdminCodeAuth
     body: JSON.stringify({ code }),
   });
 
-  const data = (await response.json().catch(() => ({}))) as Partial<AdminCodeAuthResponse> & {
+  const data = (await response.json().catch(() => ({}))) as Partial<AdminCodeVerifyResponse> & {
     error?: string;
   };
   if (!response.ok || !data.token) {
     throw new Error(data.error || 'Impossible d’enregistrer le code administrateur.');
   }
-  return data as AdminCodeAuthResponse;
+  return data as AdminCodeVerifyResponse;
 }
 
-export async function verifyAdminAccessCode(code: string): Promise<AdminCodeAuthResponse> {
+export async function verifyAdminAccessCode(code: string): Promise<AdminCodeVerifyResponse> {
   const response = await fetch('/api/admin/verify-code', {
     method: 'POST',
     headers: {
@@ -51,13 +51,13 @@ export async function verifyAdminAccessCode(code: string): Promise<AdminCodeAuth
     body: JSON.stringify({ code }),
   });
 
-  const data = (await response.json().catch(() => ({}))) as Partial<AdminCodeAuthResponse> & {
+  const data = (await response.json().catch(() => ({}))) as Partial<AdminCodeVerifyResponse> & {
     error?: string;
   };
   if (!response.ok || !data.token) {
     throw new Error(data.error || 'Code administrateur incorrect.');
   }
-  return data as AdminCodeAuthResponse;
+  return data as AdminCodeVerifyResponse;
 }
 
 export async function checkAdminCodeTokenSession(token: string): Promise<boolean> {

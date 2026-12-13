@@ -3,6 +3,7 @@ import {
   type DietaryFilter,
   type MenuCategory,
   type MenuItem,
+  WEEKDAYS,
   type WeekdayKey,
 } from '../data/menuData';
 
@@ -581,6 +582,102 @@ export function computeAdminOrderStats(orders: AdminOrderRecord[]): AdminOrderSt
   };
 }
 
+export type OrderChartDayLabel = WeekdayKey | 'Week-end';
+
+export interface OrdersByDayChartDatum {
+  day: OrderChartDayLabel;
+  shortDay: string;
+  en_attente: number;
+  en_preparation: number;
+  prete: number;
+  servie: number;
+  annulee: number;
+  total: number;
+}
+
+const SHORT_DAY_LABELS: Record<OrderChartDayLabel, string> = {
+  Lundi: 'Lun',
+  Mardi: 'Mar',
+  Mercredi: 'Mer',
+  Jeudi: 'Jeu',
+  Vendredi: 'Ven',
+  'Week-end': 'W-E',
+};
+
+const JS_DAY_TO_LABEL: Record<number, OrderChartDayLabel> = {
+  0: 'Week-end',
+  1: 'Lundi',
+  2: 'Mardi',
+  3: 'Mercredi',
+  4: 'Jeudi',
+  5: 'Vendredi',
+  6: 'Week-end',
+};
+
+export function resolveOrderWeekday(
+  order: Pick<AdminOrderRecord, 'day' | 'scheduleLabel' | 'createdAt'>
+): OrderChartDayLabel {
+  if (order.day && WEEKDAYS.includes(order.day)) {
+    return order.day;
+  }
+
+  const normalizedSchedule = normalizeText(order.scheduleLabel ?? '');
+  for (const weekday of WEEKDAYS) {
+    if (normalizedSchedule.includes(normalizeText(weekday))) {
+      return weekday;
+    }
+  }
+
+  const createdDate = new Date(order.createdAt);
+  if (!Number.isNaN(createdDate.getTime())) {
+    return JS_DAY_TO_LABEL[createdDate.getUTCDay()] ?? 'Lundi';
+  }
+
+  return 'Lundi';
+}
+
+export function buildOrdersByDayAndStatusChartData(
+  orders: AdminOrderRecord[]
+): OrdersByDayChartDatum[] {
+  const buckets = new Map<OrderChartDayLabel, OrdersByDayChartDatum>();
+
+  for (const weekday of WEEKDAYS) {
+    buckets.set(weekday, {
+      day: weekday,
+      shortDay: SHORT_DAY_LABELS[weekday],
+      en_attente: 0,
+      en_preparation: 0,
+      prete: 0,
+      servie: 0,
+      annulee: 0,
+      total: 0,
+    });
+  }
+
+  for (const order of orders) {
+    const dayLabel = resolveOrderWeekday(order);
+    let bucket = buckets.get(dayLabel);
+    if (!bucket) {
+      bucket = {
+        day: dayLabel,
+        shortDay: SHORT_DAY_LABELS[dayLabel],
+        en_attente: 0,
+        en_preparation: 0,
+        prete: 0,
+        servie: 0,
+        annulee: 0,
+        total: 0,
+      };
+      buckets.set(dayLabel, bucket);
+    }
+
+    bucket[order.status] += 1;
+    bucket.total += 1;
+  }
+
+  return Array.from(buckets.values());
+}
+
 export const ORDER_READY_THRESHOLD_MINUTES = 30;
 export const ORDER_SERVED_THRESHOLD_MINUTES = 40;
 
@@ -806,4 +903,3 @@ export function validateAdminAccessCodeInput(
 
   return errors;
 }
-

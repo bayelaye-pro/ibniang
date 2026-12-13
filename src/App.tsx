@@ -150,7 +150,7 @@ export default function App() {
     const timer = window.setTimeout(() => {
       setAdminCodeToken(null);
       setAdminOrders([]);
-      setAdminCodeError('Délai de 20 secondes écoulé — veuillez saisir le code d’accès.');
+      setAdminCodeError('Délai de 20 secondes écoulé — veuillez ressaisir le code administrateur.');
     }, ADMIN_CODE_REAUTH_MS);
     return () => window.clearTimeout(timer);
   }, [adminCodeToken]);

@@ -1,9 +1,16 @@
 /// <reference types="node" />
 import 'dotenv/config';
-import express, { type Request, type Response } from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
+import https from 'node:https';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AdminCodeService } from './server/adminCodeService.ts';
+import {
+  buildHttpsRedirectUrl,
+  isHttpsRequest,
+  resolveTlsServerConfig,
+  shouldRedirectToHttps,
+} from './server/httpsConfig.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -27,10 +34,32 @@ async function startServer(): Promise<void> {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
+
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+
+    if (shouldRedirectToHttps(req, process.env.NODE_ENV)) {
+      const target = buildHttpsRedirectUrl(req.headers.host, req.originalUrl);
+      if (target) {
+        res.redirect(301, target);
+        return;
+      }
+    }
+
+    if (isHttpsRequest(req)) {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+
+    next();
+  });
+
   app.use(express.json({ limit: '16kb' }));
 
   app.get('/api/admin/code-status', (_req: Request, res: Response) => {
-    res.json({ mode: adminCodeService.getMode() });
+    res.json({
+      mode: adminCodeService.getMode(),
+    });
   });
 
   app.post('/api/admin/setup-code', (req: Request, res: Response) => {
@@ -70,7 +99,10 @@ async function startServer(): Promise<void> {
       res.status(401).json({ verified: false, error: 'Session administrateur invalide ou expirée.' });
       return;
     }
-    res.json({ verified: true, mode: adminCodeService.getMode() });
+    res.json({
+      verified: true,
+      mode: adminCodeService.getMode(),
+    });
   });
 
   if (process.env.NODE_ENV !== 'production') {
@@ -88,9 +120,16 @@ async function startServer(): Promise<void> {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Server listening on http://0.0.0.0:${PORT}`);
-  });
+  const tlsConfig = resolveTlsServerConfig(process.env);
+  if (tlsConfig) {
+    https.createServer(tlsConfig, app).listen(PORT, '0.0.0.0', () => {
+      console.log(`HTTPS server listening on https://0.0.0.0:${PORT}`);
+    });
+  } else {
+    app.listen(PORT, '0.0.0.0', () => {
+      console.log(`Server listening on http://0.0.0.0:${PORT}`);
+    });
+  }
 }
 
 void startServer();

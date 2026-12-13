@@ -148,10 +148,6 @@ export function BookingSection({
                     <strong className="font-semibold text-white">Format identifiant :</strong>{' '}
                     Badge collaborateur (ex. <span className="font-mono">CNX-4821</span>)
                   </p>
-                  <p>
-                    <strong className="font-semibold text-white">Contact direct brigade :</strong>{' '}
-                    table@concentrix-campus.fr
-                  </p>
                 </div>
               </div>
               <div

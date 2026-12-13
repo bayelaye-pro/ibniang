@@ -21,6 +21,19 @@ export interface RateLimitEntry {
   windowStartMs: number;
 }
 
+export type VerifyCodeResult =
+  | {
+      ok: true;
+      token: string;
+      expiresAt: number;
+      mode: AdminCodeMode;
+    }
+  | {
+      ok: false;
+      status: number;
+      error: string;
+    };
+
 const MIN_CODE_LENGTH = 4;
 const MAX_CODE_LENGTH = 64;
 const DEFAULT_TOKEN_TTL_MS = 2 * 60 * 60 * 1000;
@@ -65,7 +78,7 @@ export class AdminCodeService {
     if (trimmed.length < MIN_CODE_LENGTH || trimmed.length > MAX_CODE_LENGTH) {
       return {
         ok: false,
-        error: `Le code doit contenir entre ${MIN_CODE_LENGTH} et ${MAX_CODE_LENGTH} caractères.`,
+        error: `Le code administrateur doit contenir entre ${MIN_CODE_LENGTH} et ${MAX_CODE_LENGTH} caractères.`,
       };
     }
     return { ok: true, code: trimmed };
@@ -94,12 +107,7 @@ export class AdminCodeService {
     this.failedAttempts.delete(clientKey);
   }
 
-  setupInitialCode(
-    rawCode: unknown,
-    nowMs = Date.now()
-  ):
-    | { ok: true; token: string; expiresAt: number; mode: AdminCodeMode }
-    | { ok: false; status: number; error: string } {
+  setupInitialCode(rawCode: unknown, nowMs = Date.now()): VerifyCodeResult {
     if (this.getMode() !== 'unclaimed') {
       return {
         ok: false,
@@ -126,13 +134,7 @@ export class AdminCodeService {
     };
   }
 
-  verifyCode(
-    rawCode: unknown,
-    clientKey = 'local',
-    nowMs = Date.now()
-  ):
-    | { ok: true; token: string; expiresAt: number; mode: AdminCodeMode }
-    | { ok: false; status: number; error: string } {
+  verifyCode(rawCode: unknown, clientKey = 'local', nowMs = Date.now()): VerifyCodeResult {
     if (this.isRateLimited(clientKey, nowMs)) {
       return {
         ok: false,

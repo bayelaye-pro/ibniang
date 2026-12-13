@@ -63,7 +63,7 @@ export const MENU_ITEMS: MenuItem[] = [
     hasAllergens: true,
     availableDays: ['Lundi', 'Mercredi', 'Vendredi'],
     featured: true,
-    image: '/src/assets/images/dish_thiep_1796626241712.jpg',
+    image: '/assets/aistudio/image_7ee4d5b2.png',
     options: [
       { label: 'THIEP rouge traditionnel', priceDelta: 0 },
       { label: 'THIEP légumes & citron vert à part', priceDelta: 0 },
@@ -85,7 +85,7 @@ export const MENU_ITEMS: MenuItem[] = [
     hasAllergens: true,
     availableDays: ['Lundi', 'Mardi', 'Jeudi'],
     featured: true,
-    image: '/src/assets/images/dish_mafe_1796626241758.jpg',
+    image: '/assets/aistudio/image_16f2b48d.png',
     options: [
       { label: 'Accompagnement riz blanc parfumé', priceDelta: 0 },
       { label: 'Supplément légumes racines rôtis', priceDelta: 0 },
@@ -107,7 +107,7 @@ export const MENU_ITEMS: MenuItem[] = [
     hasAllergens: true,
     availableDays: ['Lundi', 'Mercredi', 'Jeudi'],
     featured: true,
-    image: '/src/assets/images/dish_yassa_1796626242478.jpg',
+    image: '/assets/aistudio/image_9d4334f3.png',
     options: [
       { label: 'Poulet Yassa & riz jasmin', priceDelta: 0 },
       { label: 'Sauce douce sans piment', priceDelta: 0 },
@@ -129,7 +129,7 @@ export const MENU_ITEMS: MenuItem[] = [
     hasAllergens: true,
     availableDays: ['Mardi', 'Mercredi', 'Vendredi'],
     featured: true,
-    image: '/src/assets/images/dish_mbaxalou_saloum_1796626242419.jpg',
+    image: '/assets/aistudio/image_8db973ea.png',
     options: [
       { label: 'Recette traditionnelle au poisson fumé', priceDelta: 0 },
       { label: 'Citron vert & condiment doux à part', priceDelta: 0 },
@@ -137,7 +137,7 @@ export const MENU_ITEMS: MenuItem[] = [
   },
   {
     id: 'sandwich',
-    name: 'SANDWICH — Baguette grillée façon Yassa',
+    name: 'SANDWICH — Baguette grillée',
     category: 'Plats',
     description:
       'Pain baguette artisanal croustillant garni d’effiloché de poulet mariné Yassa, oignons confits au citron, jeunes pousses et sauce légère.',
@@ -151,7 +151,7 @@ export const MENU_ITEMS: MenuItem[] = [
     hasAllergens: true,
     availableDays: ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi'],
     featured: true,
-    image: '/src/assets/images/dish_sandwich_campus_1796626243663.jpg',
+    image: '/assets/aistudio/image_2da18139.png',
     options: [
       { label: 'Pain baguette tradition', priceDelta: 0 },
       { label: 'Option pain complet aux céréales', priceDelta: 0 },
@@ -173,7 +173,7 @@ export const MENU_ITEMS: MenuItem[] = [
     hasAllergens: true,
     availableDays: ['Mardi', 'Jeudi', 'Vendredi'],
     featured: true,
-    image: '/src/assets/images/dish_daxin_1796626244259.jpg',
+    image: '/assets/aistudio/image_9efd2d96.png',
     options: [
       { label: 'Riz vapeur & légumes racines', priceDelta: 0 },
       { label: 'Condiment relevé servi à part', priceDelta: 0 },

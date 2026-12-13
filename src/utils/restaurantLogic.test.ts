@@ -6,6 +6,7 @@ import { createOrdersExcelArrayBuffer } from './excelExport';
 import {
   addItemToCart,
   applyElapsedTimeOrderStatuses,
+  buildOrdersByDayAndStatusChartData,
   calculateCartTotals,
   computeAdminOrderStats,
   computeReservedDishesTotal,
@@ -18,6 +19,7 @@ import {
   INITIAL_ADMIN_ORDERS,
   removeCartItem,
   resolveOrderStatusByElapsedTime,
+  resolveOrderWeekday,
   updateAdminOrderStatus,
   updateCartItemQuantity,
   validateAdminAccessCodeInput,
@@ -38,7 +40,30 @@ test('WEEKLY_MENU covers all 5 weekdays and includes THIEP, MAFE, YASSA, MBAXALO
   for (const id of requiredDishIds) {
     const dish = MENU_ITEMS.find((item) => item.id === id);
     assert.ok(dish, `Missing dish ${id}`);
-    assert.ok(dish.image && dish.image.startsWith('/src/assets/images/dish_'), `Missing photo for ${id}`);
+    assert.ok(
+      dish.image &&
+        (dish.image.startsWith('/src/assets/images/dish_') ||
+          dish.image.startsWith('/assets/aistudio/')),
+      `Missing photo for ${id}`
+    );
+    if (id === 'thiep') {
+      assert.equal(dish.image, '/assets/aistudio/image_7ee4d5b2.png');
+    }
+    if (id === 'mafe') {
+      assert.equal(dish.image, '/assets/aistudio/image_16f2b48d.png');
+    }
+    if (id === 'yassa') {
+      assert.equal(dish.image, '/assets/aistudio/image_9d4334f3.png');
+    }
+    if (id === 'mbaxalou-saloum') {
+      assert.equal(dish.image, '/assets/aistudio/image_8db973ea.png');
+    }
+    if (id === 'sandwich') {
+      assert.equal(dish.image, '/assets/aistudio/image_2da18139.png');
+    }
+    if (id === 'daxin') {
+      assert.equal(dish.image, '/assets/aistudio/image_9efd2d96.png');
+    }
     assert.equal(dish.featured, true);
   }
 
@@ -398,4 +423,52 @@ test('createOrdersExcelArrayBuffer builds a valid normal Excel .xlsx workbook wi
   assert.equal(rows[0]['Collaborateur'], 'Claire Moreau');
   assert.equal(rows[0]['Quantité'], 1);
   assert.equal(rows[0]['Montant total (fr)'], 1000);
+});
+
+test('buildOrdersByDayAndStatusChartData aggregates orders by weekday and status', () => {
+  const emptyChart = buildOrdersByDayAndStatusChartData([]);
+  assert.equal(emptyChart.length, 5);
+  assert.deepEqual(
+    emptyChart.map((d) => d.day),
+    ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi']
+  );
+  assert.ok(emptyChart.every((d) => d.total === 0));
+
+  assert.equal(
+    resolveOrderWeekday({
+      day: 'Mercredi',
+      scheduleLabel: 'Mercredi · 12h15',
+      createdAt: '2026-12-07T10:00:00.000Z',
+    }),
+    'Mercredi'
+  );
+  assert.equal(
+    resolveOrderWeekday({
+      scheduleLabel: 'Jeudi · 12h45',
+      createdAt: '2026-12-07T10:00:00.000Z',
+    }),
+    'Jeudi'
+  );
+  // 2026-12-07 is a Monday (Lundi)
+  assert.equal(
+    resolveOrderWeekday({
+      scheduleLabel: '12h15 – 12h45',
+      createdAt: '2026-12-07T10:00:00.000Z',
+    }),
+    'Lundi'
+  );
+
+  const sampleOrders = [
+    { ...INITIAL_ADMIN_ORDERS[0], status: 'en_preparation' as const, createdAt: '2026-12-07T09:18:00.000Z' },
+    { ...INITIAL_ADMIN_ORDERS[1], day: 'Lundi' as const, status: 'prete' as const },
+    { ...INITIAL_ADMIN_ORDERS[4], day: undefined, scheduleLabel: '11h45 – 12h15', status: 'servie' as const, createdAt: '2026-12-08T11:10:00.000Z' },
+  ];
+  const chart = buildOrdersByDayAndStatusChartData(sampleOrders);
+  const monday = chart.find((d) => d.day === 'Lundi')!;
+  const tuesday = chart.find((d) => d.day === 'Mardi')!;
+  assert.equal(monday.en_preparation, 1);
+  assert.equal(monday.prete, 1);
+  assert.equal(monday.total, 2);
+  assert.equal(tuesday.servie, 1);
+  assert.equal(tuesday.total, 1);
 });

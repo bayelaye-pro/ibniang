@@ -95,12 +95,7 @@ export function DishDetailModal({ dish, onClose, onAddToCart }: DishDetailModalP
             <span>
               Régime :{' '}
               <strong className="font-medium text-slate-900">
-                {[
-                  dish.vegetarian ? 'Végétarien' : 'Classique',
-                  dish.glutenFree ? 'Sans gluten' : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
+                {dish.vegetarian ? 'Végétarien' : 'Classique'}
               </strong>
             </span>
             <span>

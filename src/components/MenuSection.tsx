@@ -221,7 +221,6 @@ export function MenuSection({
                   {featuredItems.map((item, idx) => {
                     const dietaryText = [
                       item.vegetarian ? 'Végétarien' : null,
-                      item.glutenFree ? 'Sans gluten' : null,
                     ]
                       .filter(Boolean)
                       .join(' · ');
@@ -363,7 +362,6 @@ export function MenuSection({
                     item.category,
                     item.provenance,
                     item.vegetarian ? 'Végétarien' : null,
-                    item.glutenFree ? 'Sans gluten' : null,
                   ].filter(Boolean);
 
                   return (

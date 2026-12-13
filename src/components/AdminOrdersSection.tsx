@@ -37,6 +37,7 @@ import {
   verifyReservationAgainstCatalog,
 } from '../utils/restaurantLogic';
 import type { AuthUserSummary } from './CartDrawer';
+import { AdminOrdersChart } from './AdminOrdersChart';
 
 interface AdminOrdersSectionProps {
   adminCodeMode: AdminCodeMode | 'loading';
@@ -270,7 +271,7 @@ export function AdminOrdersSection({
               <KeyRound className="w-6 h-6 text-[#1d4ed8] shrink-0 mt-0.5" aria-hidden="true" />
               <div>
                 <p className="text-xs font-medium text-slate-500">
-                  Campus Concentrix / Administration / Sécurité
+                  Campus Concentrix / Administration / Accès protégé
                 </p>
                 <h1 className="font-display text-2xl font-semibold text-slate-900 mt-1">
                   {isInitialSetup
@@ -282,8 +283,8 @@ export function AdminOrdersSection({
 
             <p className="text-sm text-slate-600 leading-relaxed">
               {isInitialSetup
-                ? 'Aucun code d’accès administrateur n’est encore configuré sur le serveur. Définissez votre code personnel (4 caractères minimum) pour protéger l’espace administration.'
-                : 'Saisissez le code d’accès administrateur pour déverrouiller la connexion et accéder au suivi des commandes. Par sécurité, ce code est demandé toutes les 20 secondes.'}
+                ? 'Aucun code d’accès administrateur n’est encore configuré sur le serveur. Définissez votre code personnel (4 caractères minimum) pour accéder au tableau de bord.'
+                : 'Saisissez votre code d’accès administrateur pour ouvrir le tableau de bord des commandes. Par sécurité, ce code est redemandé toutes les 20 secondes.'}
             </p>
 
             <form onSubmit={handleCodeFormSubmit} noValidate className="space-y-4">
@@ -534,9 +535,6 @@ export function AdminOrdersSection({
         {/* Top Bar Contract: Breadcrumb on left, concise actions on right */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 bg-[#053f44]/85 border border-white/15 rounded-xl shadow-lg shadow-slate-950/25">
           <div>
-            <p className="text-xs font-medium text-teal-100 mb-1.5">
-              Campus Concentrix / Administration / Base de données ({user.email})
-            </p>
             <h1
               className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-white"
               style={{ textWrap: 'balance' }}
@@ -645,6 +643,9 @@ export function AdminOrdersSection({
             </p>
           </div>
         </div>
+
+        {/* Summary Chart by Day and Status (Recharts) */}
+        <AdminOrdersChart orders={dishOrders} onBackToSite={onBackToSite} />
 
         {/* Filter & Search Toolbar */}
         <div className="bg-white border border-blue-200 rounded-xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
