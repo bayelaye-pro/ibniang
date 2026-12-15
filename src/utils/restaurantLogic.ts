@@ -6,6 +6,7 @@ import {
   WEEKDAYS,
   type WeekdayKey,
 } from '../data/menuData';
+import { resolveOrderWeekTraceability } from './weeklyDateUtils';
 
 export const BLUEPRINT_LIMITS = {
   referenceMaxLength: 40,
@@ -55,20 +56,25 @@ export interface OrderFormInput {
   timeSlot: string;
 }
 
+export const TRAY_COUNT_OPTIONS = [1, 2, 3, 4, 5] as const;
+
 export interface QuickMealBookingInput {
   employeeId: string;
   day: WeekdayKey;
   timeSlot: string;
   dishId: string;
+  trayCount?: number;
 }
 
 export interface EmployeeMealOrderRecord {
   reference: string;
   employeeId: string;
   day: WeekdayKey;
+  weekDateLabel?: string;
   timeSlot: string;
   dishId: string;
   dishName: string;
+  trayCount: number;
   unitPrice: number;
   allergens: string[];
   autoVerificationStatus?: AutoVerificationStatus;
@@ -241,12 +247,12 @@ export function isValidEmployeeId(value: string): boolean {
 
 export function validateQuickMealBooking(
   input: QuickMealBookingInput
-): FieldErrors<'employeeId' | 'day' | 'timeSlot' | 'dishId'> {
-  const errors: FieldErrors<'employeeId' | 'day' | 'timeSlot' | 'dishId'> = {};
+): FieldErrors<'employeeId' | 'day' | 'timeSlot' | 'dishId' | 'trayCount'> {
+  const errors: FieldErrors<'employeeId' | 'day' | 'timeSlot' | 'dishId' | 'trayCount'> = {};
 
   if (!isValidEmployeeId(input.employeeId)) {
     errors.employeeId =
-      'Identifiant employé requis (4 à 16 caractères alphanumériques, ex. CNX-4821).';
+      'Identifiant employé requis (4 à 16 caractères alphanumériques, ex. : 12549).';
   }
 
   if (!input.day) {
@@ -261,6 +267,13 @@ export function validateQuickMealBooking(
     errors.dishId = 'Sélectionnez un plat au menu.';
   }
 
+  if (
+    input.trayCount !== undefined &&
+    (!Number.isInteger(input.trayCount) || input.trayCount < 1 || input.trayCount > 5)
+  ) {
+    errors.trayCount = 'Sélectionnez un nombre de plateaux entre 1 et 5.';
+  }
+
   return errors;
 }
 
@@ -270,7 +283,7 @@ export function validateOrderForm(
   const errors: FieldErrors<'employeeId' | 'fullName' | 'email' | 'department' | 'timeSlot'> = {};
 
   if (!isValidEmployeeId(input.employeeId)) {
-    errors.employeeId = 'Identifiant employé invalide (ex. CNX-4821).';
+    errors.employeeId = 'Identifiant employé invalide (ex. : 12549).';
   }
 
   if (input.fullName.trim().length < 2) {
@@ -509,6 +522,7 @@ export const INITIAL_ADMIN_ORDERS: AdminOrderRecord[] = [
 export interface AdminOrderFilterCriteria {
   type: AdminOrderType | 'all';
   status: AdminOrderStatus | 'all';
+  weekKey?: string | 'all';
   search: string;
 }
 
@@ -536,7 +550,15 @@ export function filterAdminOrders(
       return false;
     }
 
+    if (criteria.weekKey && criteria.weekKey !== 'all') {
+      const trace = resolveOrderWeekTraceability(order.scheduleLabel, order.createdAt);
+      if (trace.weekKey !== criteria.weekKey) {
+        return false;
+      }
+    }
+
     if (query.length > 0) {
+      const trace = resolveOrderWeekTraceability(order.scheduleLabel, order.createdAt);
       const haystack = normalizeText(
         [
           order.reference,
@@ -545,6 +567,7 @@ export function filterAdminOrders(
           order.email ?? '',
           order.departmentOrLocation ?? '',
           order.scheduleLabel,
+          trace.compactLabel,
           order.summary,
           order.notes ?? '',
         ].join(' ')
@@ -737,6 +760,7 @@ function escapeCsvCell(value: string): string {
 export function formatOrdersCsv(orders: AdminOrderRecord[]): string {
   const header = [
     'Référence',
+    'Semaine',
     'Type',
     'Statut',
     'Collaborateur / Contact',
@@ -750,6 +774,7 @@ export function formatOrdersCsv(orders: AdminOrderRecord[]): string {
   ].join(';');
 
   const rows = orders.map((order) => {
+    const trace = resolveOrderWeekTraceability(order.scheduleLabel, order.createdAt);
     const amountLabel =
       order.type === 'plat' || order.type === 'plateau'
         ? formatFrancs(order.totalTTC ?? order.itemCount * DISH_UNIT_PRICE_FR)
@@ -757,6 +782,7 @@ export function formatOrdersCsv(orders: AdminOrderRecord[]): string {
 
     return [
       escapeCsvCell(order.reference),
+      escapeCsvCell(trace.compactLabel),
       escapeCsvCell(ORDER_TYPE_LABELS[order.type]),
       escapeCsvCell(ORDER_STATUS_LABELS[order.status]),
       escapeCsvCell(order.customerName),

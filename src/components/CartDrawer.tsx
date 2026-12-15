@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
-import { DISH_UNIT_PRICE_FR, TIME_SLOTS } from '../data/menuData';
+import { DISH_UNIT_PRICE_FR, TIME_SLOTS, type WeekdayKey } from '../data/menuData';
 import {
   type CartItem,
   calculateCartTotals,
   type FieldErrors,
   formatFrancs,
   generateReferenceCode,
+  TRAY_COUNT_OPTIONS,
   validateOrderForm,
 } from '../utils/restaurantLogic';
+import type { ServiceWeekInfo } from '../utils/weeklyDateUtils';
 
 export interface AuthUserSummary {
   uid: string;
@@ -23,7 +25,10 @@ export interface ConfirmedOrder {
   fullName: string;
   email: string;
   department: string;
+  pickupDay: WeekdayKey;
+  pickupDateLabel: string;
   timeSlot: string;
+  trayCount: number;
   totalTTC: number;
   itemCount: number;
   dishIds: string[];
@@ -38,6 +43,7 @@ export interface ConfirmedOrder {
 interface CartDrawerProps {
   isOpen: boolean;
   cart: CartItem[];
+  weekInfo: ServiceWeekInfo;
   user: AuthUserSummary | null;
   isSubmitting?: boolean;
   submitError?: string | null;
@@ -53,6 +59,7 @@ interface CartDrawerProps {
 export function CartDrawer({
   isOpen,
   cart,
+  weekInfo,
   user,
   isSubmitting = false,
   submitError = null,
@@ -68,7 +75,9 @@ export function CartDrawer({
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [department, setDepartment] = useState('');
+  const [pickupDay, setPickupDay] = useState<WeekdayKey>('Lundi');
   const [timeSlot, setTimeSlot] = useState(TIME_SLOTS[1]);
+  const [trayCount, setTrayCount] = useState<number>(1);
   const [errors, setErrors] = useState<
     FieldErrors<'employeeId' | 'fullName' | 'email' | 'department' | 'timeSlot'>
   >({});
@@ -96,6 +105,8 @@ export function CartDrawer({
   if (!isOpen) return null;
 
   const totals = calculateCartTotals(cart);
+  const effectiveItemCount = totals.itemCount * trayCount;
+  const effectiveTotalTTC = totals.totalTTC * trayCount;
 
   const handleCheckout = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -116,10 +127,12 @@ export function CartDrawer({
       return;
     }
 
+    const selectedDayInfo =
+      weekInfo.days.find((d) => d.day === pickupDay) ?? weekInfo.days[0];
     setErrors({});
     const reference = generateReferenceCode(
       'CNX',
-      400 + Math.floor(totals.totalTTC * 13) + (Date.now() % 100)
+      400 + Math.floor(effectiveTotalTTC * 13) + (Date.now() % 100)
     );
     const dishIds = Array.from(new Set(cart.map((entry) => entry.item.id)));
     await onOrderConfirmed({
@@ -128,9 +141,12 @@ export function CartDrawer({
       fullName: fullName.trim(),
       email: email.trim(),
       department: department.trim(),
+      pickupDay: selectedDayInfo.day,
+      pickupDateLabel: selectedDayInfo.numericDateLabel,
       timeSlot,
-      totalTTC: totals.totalTTC,
-      itemCount: totals.itemCount,
+      trayCount,
+      totalTTC: effectiveTotalTTC,
+      itemCount: effectiveItemCount,
       dishIds,
       items: cart.map((entry) => ({
         name: entry.item.name,
@@ -188,7 +204,11 @@ export function CartDrawer({
                     Préparation programmée
                   </h3>
                   <p className="text-sm text-slate-600 mt-1">
-                    Votre plateau sera prêt pour le créneau{' '}
+                    Votre plateau sera prêt le{' '}
+                    <strong className="font-medium text-slate-900">
+                      {lastOrder.pickupDay} {lastOrder.pickupDateLabel}
+                    </strong>{' '}
+                    pour le créneau{' '}
                     <strong className="font-medium text-slate-900">{lastOrder.timeSlot}</strong> au
                     comptoir Atrium.
                   </p>
@@ -207,6 +227,12 @@ export function CartDrawer({
                 <div className="flex justify-between gap-2">
                   <dt className="text-slate-500">Service / Salle</dt>
                   <dd className="font-medium text-slate-900">{lastOrder.department}</dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-slate-500">Nombre de plateaux</dt>
+                  <dd className="font-mono font-semibold text-slate-900 tabular-nums">
+                    {lastOrder.trayCount}
+                  </dd>
                 </div>
                 <div className="flex justify-between gap-2">
                   <dt className="text-slate-500">Plats réservés</dt>
@@ -308,9 +334,15 @@ export function CartDrawer({
                   </span>
                 </div>
                 <div className="flex justify-between text-slate-600">
-                  <span>Plats réservés sur le plateau</span>
+                  <span>Nombre de plateaux</span>
+                  <span className="font-mono font-medium text-slate-900 tabular-nums">
+                    {trayCount} plateau{trayCount > 1 ? 'x' : ''}
+                  </span>
+                </div>
+                <div className="flex justify-between text-slate-600">
+                  <span>Plats réservés (total)</span>
                   <span data-testid="cart-total" className="font-mono font-medium text-slate-900 tabular-nums">
-                    {totals.itemCount}
+                    {effectiveItemCount}
                   </span>
                 </div>
                 <div className="flex justify-between items-baseline text-base font-semibold text-slate-900 pt-2.5 border-t border-slate-200">
@@ -319,7 +351,7 @@ export function CartDrawer({
                     data-testid="cart-total-price"
                     className="font-mono text-lg font-bold text-[#1e40af] tabular-nums"
                   >
-                    {formatFrancs(totals.totalTTC)}
+                    {formatFrancs(effectiveTotalTTC)}
                   </span>
                 </div>
               </div>
@@ -346,7 +378,7 @@ export function CartDrawer({
                     type="text"
                     value={employeeId}
                     onChange={(e) => setEmployeeId(e.target.value)}
-                    placeholder="Ex. CNX-4821"
+                    placeholder="Ex. : 12549"
                     aria-invalid={Boolean(errors.employeeId)}
                     className={`w-full h-10 px-3 text-sm font-mono rounded-lg border bg-white text-slate-900 focus:outline-none focus:border-[#005F6B] ${
                       errors.employeeId ? 'border-red-500' : 'border-slate-200'
@@ -409,30 +441,72 @@ export function CartDrawer({
                   )}
                 </div>
 
+                <div>
+                  <label
+                    htmlFor="order-department"
+                    className="block text-xs font-medium text-slate-700 mb-1"
+                  >
+                    Service / Bâtiment
+                  </label>
+                  <input
+                    id="order-department"
+                    type="text"
+                    value={department}
+                    onChange={(e) => setDepartment(e.target.value)}
+                    placeholder="Opérations · Bât. A"
+                    aria-invalid={Boolean(errors.department)}
+                    className={`w-full h-10 px-3 text-sm rounded-lg border bg-white text-slate-900 focus:outline-none focus:border-[#005F6B] ${
+                      errors.department ? 'border-red-500' : 'border-slate-200'
+                    }`}
+                  />
+                  {errors.department && (
+                    <p className="mt-1 text-xs text-red-600" role="alert">
+                      {errors.department}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="order-tray-count"
+                    className="block text-xs font-medium text-slate-700 mb-1"
+                  >
+                    Nombre de plateaux (1 à 5)
+                  </label>
+                  <select
+                    id="order-tray-count"
+                    value={trayCount}
+                    onChange={(e) => setTrayCount(Number(e.target.value))}
+                    className="w-full h-10 px-2.5 text-sm rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#005F6B]"
+                  >
+                    {TRAY_COUNT_OPTIONS.map((count) => (
+                      <option key={count} value={count}>
+                        {count} plateau{count > 1 ? 'x' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label
-                      htmlFor="order-department"
+                      htmlFor="order-pickup-day"
                       className="block text-xs font-medium text-slate-700 mb-1"
                     >
-                      Service / Bâtiment
+                      Date de retrait ({weekInfo.compactRangeLabel})
                     </label>
-                    <input
-                      id="order-department"
-                      type="text"
-                      value={department}
-                      onChange={(e) => setDepartment(e.target.value)}
-                      placeholder="Opérations · Bât. A"
-                      aria-invalid={Boolean(errors.department)}
-                      className={`w-full h-10 px-3 text-sm rounded-lg border bg-white text-slate-900 focus:outline-none focus:border-[#005F6B] ${
-                        errors.department ? 'border-red-500' : 'border-slate-200'
-                      }`}
-                    />
-                    {errors.department && (
-                      <p className="mt-1 text-xs text-red-600" role="alert">
-                        {errors.department}
-                      </p>
-                    )}
+                    <select
+                      id="order-pickup-day"
+                      value={pickupDay}
+                      onChange={(e) => setPickupDay(e.target.value as WeekdayKey)}
+                      className="w-full h-10 px-2.5 text-sm rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#005F6B]"
+                    >
+                      {weekInfo.days.map((dayInfo) => (
+                        <option key={dayInfo.day} value={dayInfo.day}>
+                          {dayInfo.day} · {dayInfo.numericDateLabel}
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
                   <div>
@@ -489,7 +563,7 @@ export function CartDrawer({
                   >
                     {isSubmitting
                       ? 'Enregistrement en base...'
-                      : `Valider ma commande (${totals.itemCount} plat${totals.itemCount > 1 ? 's' : ''} · ${formatFrancs(totals.totalTTC)})`}
+                      : `Valider ma commande (${trayCount} plateau${trayCount > 1 ? 'x' : ''} · ${effectiveItemCount} plat${effectiveItemCount > 1 ? 's' : ''} · ${formatFrancs(effectiveTotalTTC)})`}
                   </button>
                 )}
               </form>

@@ -26,9 +26,13 @@ export interface MenuItem {
   options?: DishOption[];
 }
 
+import { getServiceWeekInfo } from '../utils/weeklyDateUtils';
+
 export interface WeeklyDayMenu {
   day: WeekdayKey;
   dateLabel: string;
+  numericDateLabel: string;
+  isoDate: string;
   theme: string;
   dishes: MenuItem[];
 }
@@ -181,20 +185,30 @@ export const MENU_ITEMS: MenuItem[] = [
   },
 ];
 
-const DAY_METADATA: Record<WeekdayKey, { dateLabel: string; theme: string }> = {
-  Lundi: { dateLabel: '7 déc.', theme: 'THIEP, MAFE, YASSA & Sandwich' },
-  Mardi: { dateLabel: '8 déc.', theme: 'MAFE, MBAXALOU SALOUM & DAXIN' },
-  Mercredi: { dateLabel: '9 déc.', theme: 'THIEP, YASSA & MBAXALOU SALOUM' },
-  Jeudi: { dateLabel: '10 déc.', theme: 'MAFE, YASSA & DAXIN' },
-  Vendredi: { dateLabel: '11 déc.', theme: 'THIEP, MBAXALOU SALOUM & DAXIN' },
+const DAY_THEMES: Record<WeekdayKey, string> = {
+  Lundi: 'THIEP, MAFE, YASSA & Sandwich',
+  Mardi: 'MAFE, MBAXALOU SALOUM & DAXIN',
+  Mercredi: 'THIEP, YASSA & MBAXALOU SALOUM',
+  Jeudi: 'MAFE, YASSA & DAXIN',
+  Vendredi: 'THIEP, MBAXALOU SALOUM & DAXIN',
 };
 
-export const WEEKLY_MENU: WeeklyDayMenu[] = WEEKDAYS.map((day) => ({
-  day,
-  dateLabel: DAY_METADATA[day].dateLabel,
-  theme: DAY_METADATA[day].theme,
-  dishes: MENU_ITEMS.filter((item) => item.availableDays.includes(day)),
-}));
+export function buildWeeklyMenu(
+  referenceDate: Date = new Date(),
+  weekOffset = 0
+): WeeklyDayMenu[] {
+  const weekInfo = getServiceWeekInfo(referenceDate, weekOffset);
+  return weekInfo.days.map((dayInfo) => ({
+    day: dayInfo.day,
+    dateLabel: dayInfo.shortDateLabel,
+    numericDateLabel: dayInfo.numericDateLabel,
+    isoDate: dayInfo.isoDate,
+    theme: DAY_THEMES[dayInfo.day],
+    dishes: MENU_ITEMS.filter((item) => item.availableDays.includes(dayInfo.day)),
+  }));
+}
+
+export const WEEKLY_MENU: WeeklyDayMenu[] = buildWeeklyMenu();
 
 export const DINING_SPACES: DiningSpace[] = [
   {

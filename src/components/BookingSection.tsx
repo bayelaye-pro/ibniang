@@ -3,22 +3,25 @@ import { AlertTriangle, Check, CheckCircle2 } from 'lucide-react';
 import {
   DISH_UNIT_PRICE_FR,
   TIME_SLOTS,
-  WEEKDAYS,
-  WEEKLY_MENU,
   type WeekdayKey,
+  type WeeklyDayMenu,
 } from '../data/menuData';
 import {
   type EmployeeMealOrderRecord,
   type FieldErrors,
   formatFrancs,
   generateReferenceCode,
+  TRAY_COUNT_OPTIONS,
   validateQuickMealBooking,
 } from '../utils/restaurantLogic';
+import type { ServiceWeekInfo } from '../utils/weeklyDateUtils';
 import type { AuthUserSummary } from './CartDrawer';
 
 interface BookingSectionProps {
   user: AuthUserSummary | null;
   authReady: boolean;
+  weeklyMenu: WeeklyDayMenu[];
+  weekInfo: ServiceWeekInfo;
   isSubmitting?: boolean;
   submitError?: string | null;
   onSignIn: () => void;
@@ -30,6 +33,8 @@ interface BookingSectionProps {
 export function BookingSection({
   user,
   authReady,
+  weeklyMenu,
+  weekInfo,
   isSubmitting = false,
   submitError = null,
   onSignIn,
@@ -41,11 +46,12 @@ export function BookingSection({
   const [employeeId, setEmployeeId] = useState('');
   const [mealDay, setMealDay] = useState<WeekdayKey>('Lundi');
   const [mealSlot, setMealSlot] = useState(TIME_SLOTS[1]);
-  const availableDayDishes =
-    WEEKLY_MENU.find((d) => d.day === mealDay)?.dishes ?? WEEKLY_MENU[0].dishes;
+  const activeDayMenu = weeklyMenu.find((d) => d.day === mealDay) ?? weeklyMenu[0];
+  const availableDayDishes = activeDayMenu?.dishes ?? [];
   const [dishId, setDishId] = useState(availableDayDishes[0]?.id ?? '');
+  const [trayCount, setTrayCount] = useState<number>(1);
   const [mealErrors, setMealErrors] = useState<
-    FieldErrors<'employeeId' | 'day' | 'timeSlot' | 'dishId'>
+    FieldErrors<'employeeId' | 'day' | 'timeSlot' | 'dishId' | 'trayCount'>
   >({});
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [confirmedMealOrder, setConfirmedMealOrder] =
@@ -75,6 +81,7 @@ export function BookingSection({
       day: mealDay,
       timeSlot: mealSlot,
       dishId,
+      trayCount,
     });
 
     if (Object.keys(validation).length > 0 || !selectedDish) {
@@ -99,9 +106,11 @@ export function BookingSection({
       reference: generateReferenceCode('EMP', nextSeq + (Date.now() % 100)),
       employeeId: employeeId.trim().toUpperCase(),
       day: mealDay,
+      weekDateLabel: activeDayMenu?.numericDateLabel,
       timeSlot: mealSlot,
       dishId: selectedDish.id,
       dishName: selectedDish.name,
+      trayCount,
       unitPrice: selectedDish.price,
       allergens: selectedDish.allergens,
       createdAt: new Date().toISOString(),
@@ -146,7 +155,7 @@ export function BookingSection({
                   </p>
                   <p>
                     <strong className="font-semibold text-white">Format identifiant :</strong>{' '}
-                    Badge collaborateur (ex. <span className="font-mono">CNX-4821</span>)
+                    Badge collaborateur (ex. : <span className="font-mono">12549</span>)
                   </p>
                 </div>
               </div>
@@ -210,6 +219,9 @@ export function BookingSection({
                           des commandes). Présentez votre badge au comptoir Atrium le{' '}
                           <strong className="font-medium text-slate-900">
                             {confirmedMealOrder.day}
+                            {confirmedMealOrder.weekDateLabel
+                              ? ` ${confirmedMealOrder.weekDateLabel}`
+                              : ''}
                           </strong>{' '}
                           sur le créneau{' '}
                           <strong className="font-medium text-slate-900">
@@ -228,19 +240,28 @@ export function BookingSection({
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-xs text-slate-500">Jour & Créneau</dt>
+                        <dt className="text-xs text-slate-500">Date & Créneau</dt>
                         <dd className="font-medium text-slate-900">
-                          {confirmedMealOrder.day} · {confirmedMealOrder.timeSlot}
+                          {confirmedMealOrder.day}
+                          {confirmedMealOrder.weekDateLabel
+                            ? ` ${confirmedMealOrder.weekDateLabel}`
+                            : ''}{' '}
+                          · {confirmedMealOrder.timeSlot}
                         </dd>
                       </div>
                       <div>
                         <dt className="text-xs text-slate-500">Plat sélectionné</dt>
-                        <dd className="font-medium text-slate-900">{confirmedMealOrder.dishName}</dd>
+                        <dd className="font-medium text-slate-900">
+                          {confirmedMealOrder.dishName} ({confirmedMealOrder.trayCount} plateau
+                          {confirmedMealOrder.trayCount > 1 ? 'x' : ''})
+                        </dd>
                       </div>
                       <div>
-                        <dt className="text-xs text-slate-500">Prix du plat réservé</dt>
+                        <dt className="text-xs text-slate-500">Prix total réservé</dt>
                         <dd className="font-mono font-bold text-[#1e40af] tabular-nums">
-                          {formatFrancs(confirmedMealOrder.unitPrice)}
+                          {formatFrancs(
+                            confirmedMealOrder.unitPrice * confirmedMealOrder.trayCount
+                          )}
                         </dd>
                       </div>
                     </dl>
@@ -270,7 +291,7 @@ export function BookingSection({
                           type="text"
                           value={employeeId}
                           onChange={(e) => setEmployeeId(e.target.value)}
-                          placeholder="Ex. CNX-4821"
+                          placeholder="Ex. : 12549"
                           aria-invalid={Boolean(mealErrors.employeeId)}
                           className={`w-full h-11 px-3.5 text-sm font-mono rounded-lg border bg-white text-slate-900 focus:outline-none focus:border-[#005F6B] ${
                             mealErrors.employeeId ? 'border-red-500' : 'border-slate-200'
@@ -288,7 +309,7 @@ export function BookingSection({
                           htmlFor="quick-meal-day"
                           className="block text-sm font-medium text-slate-800 mb-1.5"
                         >
-                          Jour de la semaine
+                          Date de la semaine ({weekInfo.compactRangeLabel})
                         </label>
                         <select
                           id="quick-meal-day"
@@ -296,9 +317,9 @@ export function BookingSection({
                           onChange={(e) => setMealDay(e.target.value as WeekdayKey)}
                           className="w-full h-11 px-3 text-sm rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#005F6B]"
                         >
-                          {WEEKDAYS.map((day) => (
-                            <option key={day} value={day}>
-                              {day}
+                          {weeklyMenu.map((dayEntry) => (
+                            <option key={dayEntry.day} value={dayEntry.day}>
+                              {dayEntry.day} · {dayEntry.numericDateLabel}
                             </option>
                           ))}
                         </select>
@@ -361,6 +382,33 @@ export function BookingSection({
                       </div>
                     </div>
 
+                    <div>
+                      <label
+                        htmlFor="quick-tray-count"
+                        className="block text-sm font-medium text-slate-800 mb-1.5"
+                      >
+                        Nombre de plateaux (1 à 5)
+                      </label>
+                      <select
+                        id="quick-tray-count"
+                        value={trayCount}
+                        onChange={(e) => setTrayCount(Number(e.target.value))}
+                        aria-invalid={Boolean(mealErrors.trayCount)}
+                        className="w-full h-11 px-3 text-sm rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#005F6B]"
+                      >
+                        {TRAY_COUNT_OPTIONS.map((count) => (
+                          <option key={count} value={count}>
+                            {count} plateau{count > 1 ? 'x' : ''}
+                          </option>
+                        ))}
+                      </select>
+                      {mealErrors.trayCount && (
+                        <p className="mt-1 text-xs text-red-600" role="alert">
+                          {mealErrors.trayCount}
+                        </p>
+                      )}
+                    </div>
+
                     {selectedDish && (
                       <div className="p-4 rounded-lg bg-slate-50 border border-slate-200/80 space-y-1.5 text-sm">
                         <div className="flex items-baseline justify-between gap-2">
@@ -368,7 +416,9 @@ export function BookingSection({
                           <span className="font-mono text-xs text-slate-500 tabular-nums shrink-0">
                             {selectedDish.category} · {selectedDish.calories} kcal ·{' '}
                             <strong className="text-[#1e40af] font-bold">
-                              {formatFrancs(selectedDish.price)}
+                              {trayCount > 1
+                                ? `${trayCount} × ${formatFrancs(selectedDish.price)} = ${formatFrancs(selectedDish.price * trayCount)}`
+                                : formatFrancs(selectedDish.price)}
                             </strong>
                           </span>
                         </div>

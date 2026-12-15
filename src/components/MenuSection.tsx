@@ -1,15 +1,20 @@
-import { AlertTriangle, Check, Plus, Search, X } from 'lucide-react';
+import { AlertTriangle, Calendar, Check, ChevronLeft, ChevronRight, Plus, Search, X } from 'lucide-react';
 import {
-  WEEKLY_MENU,
   type MenuCategory,
   type MenuItem,
   type WeekdayKey,
+  type WeeklyDayMenu,
 } from '../data/menuData';
 import { formatFrancs } from '../utils/restaurantLogic';
+import type { ServiceWeekInfo } from '../utils/weeklyDateUtils';
 import { DishImage } from './DishImage';
 
 interface MenuSectionProps {
   items: MenuItem[];
+  weeklyMenu: WeeklyDayMenu[];
+  weekInfo: ServiceWeekInfo;
+  weekOffset: number;
+  onWeekOffsetChange: (nextOffset: number) => void;
   selectedDay: WeekdayKey | 'Toute la semaine';
   category: MenuCategory | 'Tous';
   search: string;
@@ -37,6 +42,10 @@ const FEATURED_TITLE_BG_CLASSES: Record<string, string> = {
 
 export function MenuSection({
   items,
+  weeklyMenu,
+  weekInfo,
+  weekOffset,
+  onWeekOffsetChange,
   selectedDay,
   category,
   search,
@@ -49,7 +58,7 @@ export function MenuSection({
 }: MenuSectionProps) {
   const featuredItems = items.filter((item) => item.featured && item.image);
   const showFeaturedGrid = featuredItems.length > 0;
-  const activeDayMeta = WEEKLY_MENU.find((entry) => entry.day === selectedDay);
+  const activeDayMeta = weeklyMenu.find((entry) => entry.day === selectedDay);
 
   return (
     <section
@@ -60,8 +69,15 @@ export function MenuSection({
         {/* Section Heading */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8 bg-[#053f44]/85 border border-white/15 rounded-xl p-5 sm:p-6 shadow-lg shadow-slate-950/25">
           <div>
-            <p className="text-sm font-medium text-teal-100 mb-2">
-              Menu hebdomadaire · Semaine du 7 au 11 décembre
+            <p
+              data-testid="menu-week-range"
+              className="text-sm font-medium text-teal-100 mb-2 inline-flex items-center gap-2"
+            >
+              <Calendar className="w-4 h-4 text-[#ff7a18] shrink-0" aria-hidden="true" />
+              <span>
+                Menu hebdomadaire · {weekInfo.rangeLabel} ·{' '}
+                <span className="font-mono text-white">S{String(weekInfo.isoWeekNumber).padStart(2, '0')}</span>
+              </span>
             </p>
             <h2
               className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-white"
@@ -69,6 +85,43 @@ export function MenuSection({
             >
               La carte de la semaine & <span className="plats-orange-glow">PLATS</span>
             </h2>
+          </div>
+
+          <div
+            role="group"
+            aria-label="Changer de semaine"
+            className="flex items-center gap-1.5 bg-[#0b2247] border border-blue-900 rounded-xl p-1 self-start md:self-auto shrink-0"
+          >
+            <button
+              type="button"
+              onClick={() => onWeekOffsetChange(weekOffset - 1)}
+              aria-label="Semaine précédente"
+              className="w-9 h-9 inline-flex items-center justify-center text-blue-100 hover:text-white hover:bg-blue-800/70 rounded-lg transition-colors cursor-pointer"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onWeekOffsetChange(0)}
+              data-testid="menu-current-week-btn"
+              className={`px-3 py-1.5 min-h-[36px] text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                weekOffset === 0
+                  ? 'bg-[#2563eb] text-white'
+                  : 'text-blue-100 hover:text-white hover:bg-blue-800/70'
+              }`}
+            >
+              {weekOffset === 0
+                ? 'Semaine en cours'
+                : `Semaine S${String(weekInfo.isoWeekNumber).padStart(2, '0')}`}
+            </button>
+            <button
+              type="button"
+              onClick={() => onWeekOffsetChange(weekOffset + 1)}
+              aria-label="Semaine suivante"
+              className="w-9 h-9 inline-flex items-center justify-center text-blue-100 hover:text-white hover:bg-blue-800/70 rounded-lg transition-colors cursor-pointer"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
           </div>
         </div>
 
@@ -91,7 +144,7 @@ export function MenuSection({
             >
               Toute la semaine
             </button>
-            {WEEKLY_MENU.map((dayEntry) => {
+            {weeklyMenu.map((dayEntry) => {
               const active = selectedDay === dayEntry.day;
               return (
                 <button
@@ -282,33 +335,8 @@ export function MenuSection({
                               </button>
                             </h4>
 
-                            <p className="text-sm text-slate-600 line-clamp-2 leading-relaxed mb-2.5">
+                            <p className="text-sm text-slate-600 line-clamp-2 leading-relaxed">
                               {item.description}
-                            </p>
-
-                            {/* Explicit Allergen Indicator */}
-                            <p className="text-xs flex items-center gap-1.5">
-                              {item.hasAllergens ? (
-                                <>
-                                  <AlertTriangle
-                                    className="w-3.5 h-3.5 text-amber-700 shrink-0"
-                                    aria-hidden="true"
-                                  />
-                                  <span className="text-amber-900 font-medium">
-                                    Allergènes : {item.allergens.join(', ')}
-                                  </span>
-                                </>
-                              ) : (
-                                <>
-                                  <Check
-                                    className="w-3.5 h-3.5 text-[#005F6B] shrink-0"
-                                    aria-hidden="true"
-                                  />
-                                  <span className="text-[#005F6B] font-medium">
-                                    Sans allergène majeur
-                                  </span>
-                                </>
-                              )}
                             </p>
                           </div>
 

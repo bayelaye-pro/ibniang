@@ -36,6 +36,11 @@ import {
   type VerificationReport,
   verifyReservationAgainstCatalog,
 } from '../utils/restaurantLogic';
+import {
+  getServiceWeekInfo,
+  resolveOrderWeekTraceability,
+  type ServiceWeekInfo,
+} from '../utils/weeklyDateUtils';
 import type { AuthUserSummary } from './CartDrawer';
 import { AdminOrdersChart } from './AdminOrdersChart';
 
@@ -61,6 +66,7 @@ interface AdminOrdersSectionProps {
   onVerifyOrder: (reference: string, report: VerificationReport) => void;
   onDeleteOrder: (reference: string) => void;
   onBackToSite: () => void;
+  weekInfo?: ServiceWeekInfo;
 }
 
 const TYPE_FILTERS: Array<{ value: AdminOrderType | 'all'; label: string }> = [
@@ -128,7 +134,13 @@ export function AdminOrdersSection({
   onVerifyOrder,
   onDeleteOrder,
   onBackToSite,
+  weekInfo,
 }: AdminOrdersSectionProps) {
+  const activeWeekInfo = useMemo(
+    () => weekInfo ?? getServiceWeekInfo(),
+    [weekInfo]
+  );
+
   const [codeInput, setCodeInput] = useState('');
   const [confirmCodeInput, setConfirmCodeInput] = useState('');
   const [showCode, setShowCode] = useState(false);
@@ -136,6 +148,7 @@ export function AdminOrdersSection({
 
   const [typeFilter, setTypeFilter] = useState<AdminOrderType | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<AdminOrderStatus | 'all'>('all');
+  const [weekFilter, setWeekFilter] = useState<string | 'all'>('all');
   const [search, setSearch] = useState('');
   const [selectedOrderRef, setSelectedOrderRef] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -156,6 +169,20 @@ export function AdminOrdersSection({
     [orders, nowMs]
   );
 
+  const weekOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    map.set(activeWeekInfo.weekKey, activeWeekInfo.compactRangeLabel);
+    for (const order of dishOrders) {
+      const trace = resolveOrderWeekTraceability(order.scheduleLabel, order.createdAt);
+      if (trace.weekKey !== 'unknown' && !map.has(trace.weekKey)) {
+        map.set(trace.weekKey, trace.compactLabel);
+      }
+    }
+    return Array.from(map.entries())
+      .sort(([a], [b]) => b.localeCompare(a))
+      .map(([weekKey, compactLabel]) => ({ weekKey, compactLabel }));
+  }, [dishOrders, activeWeekInfo]);
+
   const stats = useMemo(() => computeAdminOrderStats(dishOrders), [dishOrders]);
 
   const filteredOrders = useMemo(
@@ -163,9 +190,10 @@ export function AdminOrdersSection({
       filterAdminOrders(dishOrders, {
         type: typeFilter,
         status: statusFilter,
+        weekKey: weekFilter,
         search,
       }),
-    [dishOrders, typeFilter, statusFilter, search]
+    [dishOrders, typeFilter, statusFilter, weekFilter, search]
   );
 
   const selectedOrder = useMemo(
@@ -213,6 +241,7 @@ export function AdminOrdersSection({
   const handleResetFilters = () => {
     setTypeFilter('all');
     setStatusFilter('all');
+    setWeekFilter('all');
     setSearch('');
   };
 
@@ -541,6 +570,12 @@ export function AdminOrdersSection({
             >
               Tableau de bord des commandes
             </h1>
+            <p
+              data-testid="admin-active-week"
+              className="text-xs text-blue-100/90 mt-1 font-mono"
+            >
+              {activeWeekInfo.rangeLabel} · S{String(activeWeekInfo.isoWeekNumber).padStart(2, '0')}
+            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
@@ -695,6 +730,26 @@ export function AdminOrdersSection({
                 ))}
               </select>
             </div>
+
+            {/* Week traceability filter select */}
+            <div>
+              <label htmlFor="admin-week-filter" className="sr-only">
+                Filtrer par semaine
+              </label>
+              <select
+                id="admin-week-filter"
+                value={weekFilter}
+                onChange={(e) => setWeekFilter(e.target.value)}
+                className="h-[40px] px-3 text-xs font-medium rounded-lg border border-slate-200 bg-slate-50 text-slate-800 focus:outline-none focus:border-[#005F6B] cursor-pointer"
+              >
+                <option value="all">Toutes les semaines</option>
+                {weekOptions.map((opt) => (
+                  <option key={opt.weekKey} value={opt.weekKey}>
+                    {opt.compactLabel}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           {/* Live Search */}
@@ -810,6 +865,7 @@ export function AdminOrdersSection({
                   {filteredOrders.map((order) => {
                     const report = verificationByRef.get(order.reference);
                     const effectiveStatus = order.autoVerificationStatus ?? report?.autoStatus ?? 'verifie';
+                    const trace = resolveOrderWeekTraceability(order.scheduleLabel, order.createdAt);
                     const dishCodeLabel =
                       order.dishIds && order.dishIds.length > 0
                         ? order.dishIds.map((id) => id.toUpperCase()).join(', ')
@@ -827,6 +883,9 @@ export function AdminOrdersSection({
                           </div>
                           <div className="font-mono text-[11px] text-slate-500 tabular-nums mt-0.5">
                             {formatDateTime(order.createdAt)}
+                          </div>
+                          <div className="font-mono text-[10px] font-medium text-[#1e40af] mt-0.5">
+                            {trace.compactLabel}
                           </div>
                         </td>
 
@@ -922,6 +981,7 @@ export function AdminOrdersSection({
               {filteredOrders.map((order) => {
                 const report = verificationByRef.get(order.reference);
                 const effectiveStatus = order.autoVerificationStatus ?? report?.autoStatus ?? 'verifie';
+                const trace = resolveOrderWeekTraceability(order.scheduleLabel, order.createdAt);
                 const dishCodeLabel =
                   order.dishIds && order.dishIds.length > 0
                     ? order.dishIds.map((id) => id.toUpperCase()).join(', ')
@@ -937,6 +997,9 @@ export function AdminOrdersSection({
                       <div>
                         <p className="font-mono text-xs font-semibold text-[#005F6B]">
                           {order.reference} · {ORDER_TYPE_LABELS[order.type]}
+                        </p>
+                        <p className="font-mono text-[11px] font-medium text-[#1e40af]">
+                          {trace.compactLabel}
                         </p>
                         <p className="font-semibold text-slate-900 mt-0.5">{order.customerName}</p>
                         <p className="text-xs text-slate-500">
@@ -1045,6 +1108,15 @@ export function AdminOrdersSection({
                   <dt className="text-xs text-slate-500">Créneau / Date</dt>
                   <dd className="font-medium text-slate-900 mt-0.5">
                     {selectedOrder.scheduleLabel}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-slate-500">Traçabilité semaine</dt>
+                  <dd className="font-mono font-semibold text-[#1e40af] mt-0.5">
+                    {resolveOrderWeekTraceability(
+                      selectedOrder.scheduleLabel,
+                      selectedOrder.createdAt
+                    ).compactLabel}
                   </dd>
                 </div>
                 <div>

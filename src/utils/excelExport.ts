@@ -6,9 +6,11 @@ import {
   ORDER_STATUS_LABELS,
   ORDER_TYPE_LABELS,
 } from './restaurantLogic';
+import { resolveOrderWeekTraceability } from './weeklyDateUtils';
 
 export interface OrdersExcelRow {
   Référence: string;
+  Semaine: string;
   Type: string;
   Statut: string;
   Collaborateur: string;
@@ -42,6 +44,7 @@ function formatDateForExcel(iso: string): string {
 
 export function buildOrdersExcelRows(orders: AdminOrderRecord[]): OrdersExcelRow[] {
   return orders.map((order) => {
+    const trace = resolveOrderWeekTraceability(order.scheduleLabel, order.createdAt);
     const dishCode =
       order.dishIds && order.dishIds.length > 0
         ? order.dishIds.map((id) => id.toUpperCase()).join(', ')
@@ -53,6 +56,7 @@ export function buildOrdersExcelRows(orders: AdminOrderRecord[]): OrdersExcelRow
 
     return {
       Référence: order.reference,
+      Semaine: trace.compactLabel,
       Type: ORDER_TYPE_LABELS[order.type],
       Statut: ORDER_STATUS_LABELS[order.status],
       Collaborateur: order.customerName,
@@ -78,6 +82,7 @@ export function createOrdersExcelArrayBuffer(orders: AdminOrderRecord[]): ArrayB
 
   const keys = (rows[0] ? Object.keys(rows[0]) : [
     'Référence',
+    'Semaine',
     'Type',
     'Statut',
     'Collaborateur',

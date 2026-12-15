@@ -153,13 +153,40 @@ test('validateQuickMealBooking enforces valid employee ID, day, time slot, and d
   assert.ok(invalid.timeSlot);
   assert.ok(invalid.dishId);
 
+  const validNumeric = validateQuickMealBooking({
+    employeeId: '12549',
+    day: 'Mercredi',
+    timeSlot: '12h45 – 13h15',
+    dishId: 'thiep',
+  });
+  assert.deepEqual(validNumeric, {});
+
   const valid = validateQuickMealBooking({
     employeeId: 'CNX-4821',
     day: 'Mercredi',
     timeSlot: '12h45 – 13h15',
     dishId: 'thiep',
+    trayCount: 5,
   });
   assert.deepEqual(valid, {});
+
+  const invalidTrayZero = validateQuickMealBooking({
+    employeeId: '12549',
+    day: 'Mercredi',
+    timeSlot: '12h45 – 13h15',
+    dishId: 'thiep',
+    trayCount: 0,
+  });
+  assert.ok(invalidTrayZero.trayCount);
+
+  const invalidTraySix = validateQuickMealBooking({
+    employeeId: '12549',
+    day: 'Mercredi',
+    timeSlot: '12h45 – 13h15',
+    dishId: 'thiep',
+    trayCount: 6,
+  });
+  assert.ok(invalidTraySix.trayCount);
 });
 
 test('validateOrderForm requires employee ID and valid employee contact details', () => {
@@ -416,8 +443,11 @@ test('createOrdersExcelArrayBuffer builds a valid normal Excel .xlsx workbook wi
 
   const wb = XLSX.read(buffer, { type: 'array' });
   assert.deepEqual(wb.SheetNames, ['Commandes']);
+  const ws = wb.Sheets['Commandes'];
+  assert.equal(ws['A2']?.t, 's');
+  assert.equal(ws['L2']?.t, 'n');
 
-  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets['Commandes']);
+  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws);
   assert.equal(rows.length, dishOrders.length);
   assert.equal(rows[0]['Référence'], 'CNX-2026-0412');
   assert.equal(rows[0]['Collaborateur'], 'Claire Moreau');
@@ -472,3 +502,41 @@ test('buildOrdersByDayAndStatusChartData aggregates orders by weekday and status
   assert.equal(tuesday.servie, 1);
   assert.equal(tuesday.total, 1);
 });
+
+test('weekly traceability filters admin orders by weekKey and exports Semaine column in CSV and Excel', () => {
+  const week51Order = {
+    ...INITIAL_ADMIN_ORDERS[0],
+    reference: 'CNX-2026-W51',
+    day: 'Lundi' as const,
+    scheduleLabel: 'Lundi 14/12/2026 · 12h15 – 12h45',
+    createdAt: '2026-12-14T09:00:00.000Z',
+  };
+  const week50Order = {
+    ...INITIAL_ADMIN_ORDERS[1],
+    reference: 'EMP-2026-W50',
+    day: 'Mardi' as const,
+    scheduleLabel: 'Mardi 08/12/2026 · 12h45 – 13h15',
+    createdAt: '2026-12-08T08:45:00.000Z',
+  };
+
+  const onlyWeek51 = filterAdminOrders([week51Order, week50Order], {
+    type: 'all',
+    status: 'all',
+    weekKey: '2026-W51',
+    search: '',
+  });
+  assert.equal(onlyWeek51.length, 1);
+  assert.equal(onlyWeek51[0].reference, 'CNX-2026-W51');
+
+  const csv = formatOrdersCsv([week51Order]);
+  const [headerLine, dataLine] = csv.split('\n');
+  assert.ok(headerLine.includes('Semaine'));
+  assert.ok(dataLine.includes('S51'));
+  assert.ok(dataLine.includes('14–18 déc. 2026'));
+
+  const buffer = createOrdersExcelArrayBuffer([week51Order]);
+  const wb = XLSX.read(buffer, { type: 'array' });
+  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets['Commandes']);
+  assert.equal(rows[0]['Semaine'], 'S51 · 14–18 déc. 2026');
+});
+

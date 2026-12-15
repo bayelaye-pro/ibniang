@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
 import {
+  buildWeeklyMenu,
   DISH_UNIT_PRICE_FR,
   MENU_ITEMS,
   type MenuCategory,
@@ -40,6 +41,7 @@ import {
   type VerificationReport,
   verifyReservationAgainstCatalog,
 } from './utils/restaurantLogic';
+import { getServiceWeekInfo } from './utils/weeklyDateUtils';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
 import { MenuSection } from './components/MenuSection';
@@ -113,6 +115,7 @@ export default function App() {
     return 'campus';
   });
 
+  const [weekOffset, setWeekOffset] = useState(0);
   const [selectedDay, setSelectedDay] = useState<WeekdayKey | 'Toute la semaine'>(
     'Toute la semaine'
   );
@@ -297,6 +300,9 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [isAdmin, adminCodeVerified, user, adminOrders, effectiveCatalog]);
 
+  const weekInfo = useMemo(() => getServiceWeekInfo(new Date(), weekOffset), [weekOffset]);
+  const weeklyMenu = useMemo(() => buildWeeklyMenu(new Date(), weekOffset), [weekOffset]);
+
   const filteredItems = useMemo(
     () => filterMenuItems(MENU_ITEMS, { day: selectedDay, category, dietary: 'all', search }),
     [selectedDay, category, search]
@@ -423,6 +429,13 @@ export default function App() {
     setBookingSubmitError(null);
 
     try {
+      const datedDayLabel = order.weekDateLabel
+        ? `${order.day} ${order.weekDateLabel}`
+        : order.day;
+
+      const trayCount = Math.min(5, Math.max(1, Math.round(order.trayCount || 1)));
+      const summary = trayCount > 1 ? `${trayCount}× ${order.dishName}` : order.dishName;
+
       const candidateOrder: AdminOrderRecord = {
         reference: order.reference,
         type: 'plat',
@@ -433,11 +446,11 @@ export default function App() {
         ownerEmail: user.email,
         departmentOrLocation: 'Comptoir Atrium',
         day: order.day,
-        scheduleLabel: `${order.day} · ${order.timeSlot}`,
+        scheduleLabel: `${datedDayLabel} · ${order.timeSlot}`,
         dishId: order.dishId,
         dishIds: [order.dishId],
-        summary: order.dishName,
-        itemCount: 1,
+        summary,
+        itemCount: trayCount,
         createdAt: order.createdAt,
       };
       const existingList = isAdmin ? adminOrders : userReservations;
@@ -459,8 +472,8 @@ export default function App() {
         scheduleLabel: candidateOrder.scheduleLabel,
         dishId: order.dishId,
         dishIds: [order.dishId],
-        summary: order.dishName,
-        itemCount: 1,
+        summary,
+        itemCount: trayCount,
         autoVerificationStatus: report.autoStatus,
         notes:
           order.allergens.length > 0
@@ -487,7 +500,10 @@ export default function App() {
 
     try {
       const primaryDishId = order.dishIds[0] ?? 'thiep';
-      const summary = order.items.map((i) => `${i.quantity}× ${i.name}`).join(', ');
+      const itemsSummary = order.items.map((i) => `${i.quantity}× ${i.name}`).join(', ');
+      const summary =
+        order.trayCount > 1 ? `${order.trayCount} plateaux (${itemsSummary})` : itemsSummary;
+      const scheduleLabel = `${order.pickupDay} ${order.pickupDateLabel} · ${order.timeSlot}`;
       const candidateOrder: AdminOrderRecord = {
         reference: order.reference,
         type: 'plateau',
@@ -497,7 +513,8 @@ export default function App() {
         ownerUid: user.uid,
         ownerEmail: user.email,
         departmentOrLocation: order.department,
-        scheduleLabel: order.timeSlot,
+        day: order.pickupDay,
+        scheduleLabel,
         dishId: primaryDishId,
         dishIds: order.dishIds,
         summary,
@@ -519,7 +536,8 @@ export default function App() {
         customerName: order.fullName,
         employeeId: order.employeeId,
         departmentOrLocation: order.department,
-        scheduleLabel: order.timeSlot,
+        day: order.pickupDay,
+        scheduleLabel,
         dishId: primaryDishId,
         dishIds: order.dishIds,
         summary,
@@ -610,6 +628,7 @@ export default function App() {
             onVerifyOrder={handleVerifyOrder}
             onDeleteOrder={handleDeleteOrderEverywhere}
             onBackToSite={() => handleNavigate('#la-carte')}
+            weekInfo={weekInfo}
           />
         ) : (
           <>
@@ -617,6 +636,10 @@ export default function App() {
 
             <MenuSection
               items={filteredItems}
+              weeklyMenu={weeklyMenu}
+              weekInfo={weekInfo}
+              weekOffset={weekOffset}
+              onWeekOffsetChange={setWeekOffset}
               selectedDay={selectedDay}
               category={category}
               search={search}
@@ -635,6 +658,8 @@ export default function App() {
             <BookingSection
               user={user}
               authReady={authReady}
+              weeklyMenu={weeklyMenu}
+              weekInfo={weekInfo}
               isSubmitting={isSubmittingBooking}
               submitError={bookingSubmitError}
               onSignIn={handleSignIn}
@@ -657,6 +682,7 @@ export default function App() {
       <CartDrawer
         isOpen={isCartOpen}
         cart={cart}
+        weekInfo={weekInfo}
         user={user}
         isSubmitting={isSubmittingCart}
         submitError={cartSubmitError}
