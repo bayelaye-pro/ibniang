@@ -50,6 +50,22 @@ export const DISH_UNIT_PRICE_FR = 1000;
 
 export const WEEKDAYS: WeekdayKey[] = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi'];
 
+// Liste des prestataires disponibles
+export const PROVIDERS = [
+  { id: 'presta1', name: 'Presta 1' },
+  { id: 'presta2', name: 'Presta 2' },
+] as const;
+
+export type ProviderId = (typeof PROVIDERS)[number]['id'];
+
+export function isProviderId(value: unknown): value is ProviderId {
+  return PROVIDERS.some((provider) => provider.id === value);
+}
+
+export function getProviderName(providerId?: string): string {
+  return PROVIDERS.find((provider) => provider.id === providerId)?.name ?? PROVIDERS[0].name;
+}
+
 export const MENU_ITEMS: MenuItem[] = [
   {
     id: 'thiep',

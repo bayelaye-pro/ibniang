@@ -15,7 +15,12 @@ import {
   writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore';
-import { DISH_UNIT_PRICE_FR, type MenuItem, type WeekdayKey } from '../data/menuData';
+import {
+  DISH_UNIT_PRICE_FR,
+  isProviderId,
+  type MenuItem,
+  type WeekdayKey,
+} from '../data/menuData';
 import {
   ADMIN_BOOTSTRAP_EMAIL,
   db,
@@ -29,6 +34,7 @@ import {
   type AutoVerificationStatus,
   BLUEPRINT_LIMITS,
   type CatalogDishForVerification,
+  extractProviderFromNotes,
 } from '../utils/restaurantLogic';
 
 export interface FirestoreDishRecord extends CatalogDishForVerification {
@@ -144,6 +150,11 @@ function mapDocToReservation(id: string, data: Record<string, unknown>): AdminOr
         ? itemCount * DISH_UNIT_PRICE_FR
         : undefined;
 
+  const notes = typeof data.notes === 'string' ? data.notes : undefined;
+  const providerId = isProviderId(data.providerId)
+    ? data.providerId
+    : extractProviderFromNotes(notes);
+
   return {
     reference: typeof data.reference === 'string' ? data.reference : id,
     type,
@@ -155,6 +166,7 @@ function mapDocToReservation(id: string, data: Record<string, unknown>): AdminOr
     ownerEmail: typeof data.ownerEmail === 'string' ? data.ownerEmail : undefined,
     departmentOrLocation:
       typeof data.departmentOrLocation === 'string' ? data.departmentOrLocation : undefined,
+    providerId,
     day: typeof data.day === 'string' ? (data.day as WeekdayKey) : undefined,
     scheduleLabel: typeof data.scheduleLabel === 'string' ? data.scheduleLabel : '',
     dishId: typeof data.dishId === 'string' ? data.dishId : dishIds?.[0],
@@ -162,7 +174,7 @@ function mapDocToReservation(id: string, data: Record<string, unknown>): AdminOr
     summary: typeof data.summary === 'string' ? data.summary : '',
     itemCount,
     totalTTC: derivedTotal,
-    notes: typeof data.notes === 'string' ? data.notes : undefined,
+    notes,
     autoVerificationStatus,
     adminVerified: typeof data.adminVerified === 'boolean' ? data.adminVerified : false,
     verifiedByEmail: typeof data.verifiedByEmail === 'string' ? data.verifiedByEmail : undefined,

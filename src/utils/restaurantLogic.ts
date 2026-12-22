@@ -1,8 +1,12 @@
 import {
   DISH_UNIT_PRICE_FR,
   type DietaryFilter,
+  getProviderName,
+  isProviderId,
   type MenuCategory,
   type MenuItem,
+  PROVIDERS,
+  type ProviderId,
   WEEKDAYS,
   type WeekdayKey,
 } from '../data/menuData';
@@ -53,6 +57,7 @@ export interface OrderFormInput {
   fullName: string;
   email: string;
   department: string;
+  provider?: string;
   timeSlot: string;
 }
 
@@ -64,6 +69,7 @@ export interface QuickMealBookingInput {
   timeSlot: string;
   dishId: string;
   trayCount?: number;
+  providerId?: ProviderId;
 }
 
 export interface EmployeeMealOrderRecord {
@@ -75,6 +81,7 @@ export interface EmployeeMealOrderRecord {
   dishId: string;
   dishName: string;
   trayCount: number;
+  providerId?: ProviderId;
   unitPrice: number;
   allergens: string[];
   autoVerificationStatus?: AutoVerificationStatus;
@@ -92,7 +99,7 @@ export interface BookingFormInput {
   notes?: string;
 }
 
-export type FieldErrors<T extends string> = Partial<Record<T, string>>;
+export type FieldErrors<K extends string> = Partial<Record<K, string>>;
 
 function normalizeText(value: string): string {
   return value
@@ -245,10 +252,27 @@ export function isValidEmployeeId(value: string): boolean {
   return EMPLOYEE_ID_REGEX.test(value.trim());
 }
 
+export function extractProviderFromNotes(notes?: string): ProviderId | undefined {
+  if (!notes) return undefined;
+  const normalized = normalizeText(notes);
+  for (const provider of PROVIDERS) {
+    if (
+      normalized.includes(normalizeText(`prestataire : ${provider.name}`)) ||
+      normalized.includes(normalizeText(`prestataire: ${provider.name}`)) ||
+      normalized.includes(normalizeText(`prestataire : ${provider.id}`))
+    ) {
+      return provider.id;
+    }
+  }
+  return undefined;
+}
+
 export function validateQuickMealBooking(
   input: QuickMealBookingInput
-): FieldErrors<'employeeId' | 'day' | 'timeSlot' | 'dishId' | 'trayCount'> {
-  const errors: FieldErrors<'employeeId' | 'day' | 'timeSlot' | 'dishId' | 'trayCount'> = {};
+): FieldErrors<'employeeId' | 'day' | 'timeSlot' | 'dishId' | 'trayCount' | 'providerId'> {
+  const errors: FieldErrors<
+    'employeeId' | 'day' | 'timeSlot' | 'dishId' | 'trayCount' | 'providerId'
+  > = {};
 
   if (!isValidEmployeeId(input.employeeId)) {
     errors.employeeId =
@@ -274,13 +298,19 @@ export function validateQuickMealBooking(
     errors.trayCount = 'Sélectionnez un nombre de plateaux entre 1 et 5.';
   }
 
+  if (input.providerId !== undefined && !isProviderId(input.providerId)) {
+    errors.providerId = 'Sélectionnez un prestataire valide.';
+  }
+
   return errors;
 }
 
 export function validateOrderForm(
   input: OrderFormInput
-): FieldErrors<'employeeId' | 'fullName' | 'email' | 'department' | 'timeSlot'> {
-  const errors: FieldErrors<'employeeId' | 'fullName' | 'email' | 'department' | 'timeSlot'> = {};
+): FieldErrors<'employeeId' | 'fullName' | 'email' | 'department' | 'provider' | 'timeSlot'> {
+  const errors: FieldErrors<
+    'employeeId' | 'fullName' | 'email' | 'department' | 'provider' | 'timeSlot'
+  > = {};
 
   if (!isValidEmployeeId(input.employeeId)) {
     errors.employeeId = 'Identifiant employé invalide (ex. : 12549).';
@@ -296,6 +326,10 @@ export function validateOrderForm(
 
   if (input.department.trim().length < 2) {
     errors.department = 'Indiquez votre service ou numéro de salle (ex. Marketing · Bât. B).';
+  }
+
+  if (input.provider !== undefined && !isProviderId(input.provider.trim())) {
+    errors.provider = 'Sélectionnez un prestataire valide.';
   }
 
   if (!input.timeSlot.trim()) {
@@ -390,6 +424,7 @@ export interface AdminOrderRecord {
   ownerUid?: string;
   ownerEmail?: string;
   departmentOrLocation?: string;
+  providerId?: ProviderId;
   day?: WeekdayKey;
   scheduleLabel: string;
   dishId?: string;
@@ -523,6 +558,7 @@ export interface AdminOrderFilterCriteria {
   type: AdminOrderType | 'all';
   status: AdminOrderStatus | 'all';
   weekKey?: string | 'all';
+  providerId?: ProviderId | 'all';
   search: string;
 }
 
@@ -550,6 +586,13 @@ export function filterAdminOrders(
       return false;
     }
 
+    const resolvedProviderId = order.providerId ?? extractProviderFromNotes(order.notes);
+    if (criteria.providerId && criteria.providerId !== 'all') {
+      if (resolvedProviderId !== criteria.providerId) {
+        return false;
+      }
+    }
+
     if (criteria.weekKey && criteria.weekKey !== 'all') {
       const trace = resolveOrderWeekTraceability(order.scheduleLabel, order.createdAt);
       if (trace.weekKey !== criteria.weekKey) {
@@ -566,6 +609,7 @@ export function filterAdminOrders(
           order.employeeId ?? '',
           order.email ?? '',
           order.departmentOrLocation ?? '',
+          resolvedProviderId ? getProviderName(resolvedProviderId) : '',
           order.scheduleLabel,
           trace.compactLabel,
           order.summary,
@@ -763,6 +807,7 @@ export function formatOrdersCsv(orders: AdminOrderRecord[]): string {
     'Semaine',
     'Type',
     'Statut',
+    'Prestataire',
     'Collaborateur / Contact',
     'Identifiant employé',
     'E-mail',
@@ -775,6 +820,8 @@ export function formatOrdersCsv(orders: AdminOrderRecord[]): string {
 
   const rows = orders.map((order) => {
     const trace = resolveOrderWeekTraceability(order.scheduleLabel, order.createdAt);
+    const resolvedProviderId = order.providerId ?? extractProviderFromNotes(order.notes);
+    const providerLabel = resolvedProviderId ? getProviderName(resolvedProviderId) : '—';
     const amountLabel =
       order.type === 'plat' || order.type === 'plateau'
         ? formatFrancs(order.totalTTC ?? order.itemCount * DISH_UNIT_PRICE_FR)
@@ -785,6 +832,7 @@ export function formatOrdersCsv(orders: AdminOrderRecord[]): string {
       escapeCsvCell(trace.compactLabel),
       escapeCsvCell(ORDER_TYPE_LABELS[order.type]),
       escapeCsvCell(ORDER_STATUS_LABELS[order.status]),
+      escapeCsvCell(providerLabel),
       escapeCsvCell(order.customerName),
       escapeCsvCell(order.employeeId ?? ''),
       escapeCsvCell(order.email ?? ''),

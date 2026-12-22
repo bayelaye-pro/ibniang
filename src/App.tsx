@@ -3,9 +3,11 @@ import { onAuthStateChanged } from 'firebase/auth';
 import {
   buildWeeklyMenu,
   DISH_UNIT_PRICE_FR,
+  getProviderName,
   MENU_ITEMS,
   type MenuCategory,
   type MenuItem,
+  PROVIDERS,
   type WeekdayKey,
 } from './data/menuData';
 import { auth, signInWithGoogle, signOutUser } from './firebase';
@@ -54,6 +56,8 @@ import {
 } from './components/CartDrawer';
 import { Footer } from './components/Footer';
 import { AdminOrdersSection } from './components/AdminOrdersSection';
+import { ConcentrixMusicPlayer } from './components/ConcentrixMusicPlayer';
+import { OfflineIndicator } from './components/OfflineIndicator';
 
 const CART_STORAGE_KEY = 'concentrix_restaurant_cart_v1';
 const ADMIN_CODE_REAUTH_MS = 20_000;
@@ -382,12 +386,6 @@ export default function App() {
     }
   };
 
-  const handleQuickAdd = (dish: MenuItem) => {
-    setCart((prev) => addItemToCart(prev, dish));
-    setLastOrder(null);
-    setToastMessage(`Ajouté au plateau : ${dish.name}`);
-  };
-
   const handleModalAdd = (dish: MenuItem, optionLabel: string, quantity: number) => {
     setCart((prev) => {
       let next = prev;
@@ -451,6 +449,7 @@ export default function App() {
         dishIds: [order.dishId],
         summary,
         itemCount: trayCount,
+        providerId: order.providerId,
         createdAt: order.createdAt,
       };
       const existingList = isAdmin ? adminOrders : userReservations;
@@ -459,6 +458,14 @@ export default function App() {
         effectiveCatalog,
         existingList
       );
+
+      const allergenNote =
+        order.allergens.length > 0
+          ? `Allergènes déclarés : ${order.allergens.join(', ')}`
+          : 'Sans allergène majeur';
+      const providerNote = order.providerId
+        ? `Prestataire : ${getProviderName(order.providerId)} · `
+        : '';
 
       await createReservationInDb({
         reference: order.reference,
@@ -475,10 +482,7 @@ export default function App() {
         summary,
         itemCount: trayCount,
         autoVerificationStatus: report.autoStatus,
-        notes:
-          order.allergens.length > 0
-            ? `Allergènes déclarés : ${order.allergens.join(', ')}`
-            : 'Sans allergène majeur',
+        notes: `${providerNote}${allergenNote}`,
       });
       setToastMessage(`Plat ${order.dishId.toUpperCase()} enregistré en base.`);
     } catch {
@@ -504,6 +508,9 @@ export default function App() {
       const summary =
         order.trayCount > 1 ? `${order.trayCount} plateaux (${itemsSummary})` : itemsSummary;
       const scheduleLabel = `${order.pickupDay} ${order.pickupDateLabel} · ${order.timeSlot}`;
+      const resolvedProviderId = PROVIDERS.find(
+        (p) => p.name.toLowerCase() === order.provider.trim().toLowerCase() || p.id === order.provider
+      )?.id;
       const candidateOrder: AdminOrderRecord = {
         reference: order.reference,
         type: 'plateau',
@@ -519,6 +526,7 @@ export default function App() {
         dishIds: order.dishIds,
         summary,
         itemCount: order.itemCount,
+        providerId: resolvedProviderId,
         createdAt: new Date().toISOString(),
       };
       const existingList = isAdmin ? adminOrders : userReservations;
@@ -543,6 +551,7 @@ export default function App() {
         summary,
         itemCount: order.itemCount,
         autoVerificationStatus: report.autoStatus,
+        notes: `Prestataire : ${order.provider}`,
       });
 
       setLastOrder(order);
@@ -652,7 +661,6 @@ export default function App() {
                 setSearch('');
               }}
               onSelectDish={setSelectedDish}
-              onQuickAdd={handleQuickAdd}
             />
 
             <BookingSection
@@ -699,6 +707,9 @@ export default function App() {
           setIsCartOpen(false);
         }}
       />
+
+      <ConcentrixMusicPlayer />
+      <OfflineIndicator />
 
       {/* Subtle feedback toast when adding dishes or syncing DB */}
       {toastMessage && (

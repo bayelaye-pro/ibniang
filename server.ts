@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import 'dotenv/config';
 import express, { type NextFunction, type Request, type Response } from 'express';
+import http from 'node:http';
 import https from 'node:https';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -105,31 +106,35 @@ async function startServer(): Promise<void> {
     });
   });
 
+  const tlsConfig = resolveTlsServerConfig(process.env);
+  const server = tlsConfig ? https.createServer(tlsConfig, app) : http.createServer(app);
+
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: false,
+        ws: { server },
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
+    app.get('/.well-known/assetlinks.json', (_req: Request, res: Response) => {
+      res.type('application/json').sendFile(path.join(distDir, '.well-known/assetlinks.json'));
+    });
+    app.use(express.static(distDir, { dotfiles: 'allow' }));
     app.get('*', (_req: Request, res: Response) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }
 
-  const tlsConfig = resolveTlsServerConfig(process.env);
-  if (tlsConfig) {
-    https.createServer(tlsConfig, app).listen(PORT, '0.0.0.0', () => {
-      console.log(`HTTPS server listening on https://0.0.0.0:${PORT}`);
-    });
-  } else {
-    app.listen(PORT, '0.0.0.0', () => {
-      console.log(`Server listening on http://0.0.0.0:${PORT}`);
-    });
-  }
+  server.listen(PORT, '0.0.0.0', () => {
+    const protocol = tlsConfig ? 'https' : 'http';
+    console.log(`${protocol.toUpperCase()} server listening on ${protocol}://0.0.0.0:${PORT}`);
+  });
 }
 
 void startServer();

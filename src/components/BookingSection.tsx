@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle, Check, CheckCircle2 } from 'lucide-react';
 import {
   DISH_UNIT_PRICE_FR,
+  getProviderName,
+  PROVIDERS,
+  type ProviderId,
   TIME_SLOTS,
   type WeekdayKey,
   type WeeklyDayMenu,
@@ -50,8 +53,9 @@ export function BookingSection({
   const availableDayDishes = activeDayMenu?.dishes ?? [];
   const [dishId, setDishId] = useState(availableDayDishes[0]?.id ?? '');
   const [trayCount, setTrayCount] = useState<number>(1);
+  const [providerId, setProviderId] = useState<ProviderId>(PROVIDERS[0].id);
   const [mealErrors, setMealErrors] = useState<
-    FieldErrors<'employeeId' | 'day' | 'timeSlot' | 'dishId' | 'trayCount'>
+    FieldErrors<'employeeId' | 'day' | 'timeSlot' | 'dishId' | 'trayCount' | 'providerId'>
   >({});
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [confirmedMealOrder, setConfirmedMealOrder] =
@@ -82,6 +86,7 @@ export function BookingSection({
       timeSlot: mealSlot,
       dishId,
       trayCount,
+      providerId,
     });
 
     if (Object.keys(validation).length > 0 || !selectedDish) {
@@ -111,6 +116,7 @@ export function BookingSection({
       dishId: selectedDish.id,
       dishName: selectedDish.name,
       trayCount,
+      providerId,
       unitPrice: selectedDish.price,
       allergens: selectedDish.allergens,
       createdAt: new Date().toISOString(),
@@ -257,6 +263,12 @@ export function BookingSection({
                         </dd>
                       </div>
                       <div>
+                        <dt className="text-xs text-slate-500">Prestataire</dt>
+                        <dd className="font-medium text-slate-900">
+                          {getProviderName(confirmedMealOrder.providerId)}
+                        </dd>
+                      </div>
+                      <div>
                         <dt className="text-xs text-slate-500">Prix total réservé</dt>
                         <dd className="font-mono font-bold text-[#1e40af] tabular-nums">
                           {formatFrancs(
@@ -382,31 +394,60 @@ export function BookingSection({
                       </div>
                     </div>
 
-                    <div>
-                      <label
-                        htmlFor="quick-tray-count"
-                        className="block text-sm font-medium text-slate-800 mb-1.5"
-                      >
-                        Nombre de plateaux (1 à 5)
-                      </label>
-                      <select
-                        id="quick-tray-count"
-                        value={trayCount}
-                        onChange={(e) => setTrayCount(Number(e.target.value))}
-                        aria-invalid={Boolean(mealErrors.trayCount)}
-                        className="w-full h-11 px-3 text-sm rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#005F6B]"
-                      >
-                        {TRAY_COUNT_OPTIONS.map((count) => (
-                          <option key={count} value={count}>
-                            {count} plateau{count > 1 ? 'x' : ''}
-                          </option>
-                        ))}
-                      </select>
-                      {mealErrors.trayCount && (
-                        <p className="mt-1 text-xs text-red-600" role="alert">
-                          {mealErrors.trayCount}
-                        </p>
-                      )}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label
+                          htmlFor="quick-tray-count"
+                          className="block text-sm font-medium text-slate-800 mb-1.5"
+                        >
+                          Nombre de plateaux (1 à 5)
+                        </label>
+                        <select
+                          id="quick-tray-count"
+                          value={trayCount}
+                          onChange={(e) => setTrayCount(Number(e.target.value))}
+                          aria-invalid={Boolean(mealErrors.trayCount)}
+                          className="w-full h-11 px-3 text-sm rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#005F6B]"
+                        >
+                          {TRAY_COUNT_OPTIONS.map((count) => (
+                            <option key={count} value={count}>
+                              {count} plateau{count > 1 ? 'x' : ''}
+                            </option>
+                          ))}
+                        </select>
+                        {mealErrors.trayCount && (
+                          <p className="mt-1 text-xs text-red-600" role="alert">
+                            {mealErrors.trayCount}
+                          </p>
+                        )}
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="quick-provider"
+                          className="block text-sm font-medium text-slate-800 mb-1.5"
+                        >
+                          Prestataire
+                        </label>
+                        <select
+                          id="quick-provider"
+                          value={providerId}
+                          onChange={(e) => setProviderId(e.target.value as ProviderId)}
+                          aria-invalid={Boolean(mealErrors.providerId)}
+                          className="w-full h-11 px-3 text-sm rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#005F6B]"
+                        >
+                          {PROVIDERS.map((provider) => (
+                            <option key={provider.id} value={provider.id}>
+                              {provider.name}
+                            </option>
+                          ))}
+                        </select>
+                        {mealErrors.providerId && (
+                          <p className="mt-1 text-xs text-red-600" role="alert">
+                            {mealErrors.providerId}
+                          </p>
+                        )}
+                      </div>
                     </div>
 
                     {selectedDish && (

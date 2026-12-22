@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Menu, ShoppingBag, X } from 'lucide-react';
 import { ConcentrixLogo } from './ConcentrixLogo';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface NavbarProps {
   cartCount: number;
@@ -63,8 +64,10 @@ export function Navbar({ cartCount, onOpenCart, activeView, onNavigate }: Navbar
           })}
         </nav>
 
-        {/* Zone 3: 1 primary CTA action */}
+        {/* Zone 3: Install action & primary CTA */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <PWAInstallButton className="hidden sm:inline-flex" />
+
           <button
             type="button"
             onClick={onOpenCart}
@@ -116,6 +119,7 @@ export function Navbar({ cartCount, onOpenCart, activeView, onNavigate }: Navbar
               </a>
             );
           })}
+          <PWAInstallButton className="sm:hidden justify-center py-2.5" />
         </nav>
       )}
     </header>

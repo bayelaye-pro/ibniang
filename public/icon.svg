@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Concentrix">
+  <circle cx="256" cy="256" r="248" fill="#003d5c" />
+  <rect x="86" y="164" width="340" height="184" rx="92" fill="#24e1cb" />
+  <circle cx="334" cy="256" r="92" fill="#ffffff" />
+  <path
+    d="M 364.5 228.5 A 41 41 0 1 0 364.5 283.5"
+    fill="none"
+    stroke="#003d5c"
+    stroke-width="27"
+    stroke-linecap="butt"
+  />
+</svg>

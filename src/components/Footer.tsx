@@ -65,8 +65,7 @@ export function Footer({ onNavigate }: FooterProps) {
         </div>
 
         <div className="pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-blue-300">
-          <p>
-            © 2026 Concentrix Restauration d’Entreprise. Tous droits réservés. ·{' '}
+          <p className="text-[#b6a29a] border-[#3f5f39] bg-[#162a18] font-bold text-justify">
             <span className="text-[#ff7a18] font-medium">
               © 2026 Niang DevOps. Tous droits réservés.
             </span>

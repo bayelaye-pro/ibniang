@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
-import { DISH_UNIT_PRICE_FR, TIME_SLOTS, type WeekdayKey } from '../data/menuData';
+import {
+  DISH_UNIT_PRICE_FR,
+  PROVIDERS,
+  TIME_SLOTS,
+  type WeekdayKey,
+} from '../data/menuData';
 import {
   type CartItem,
   calculateCartTotals,
@@ -25,6 +30,7 @@ export interface ConfirmedOrder {
   fullName: string;
   email: string;
   department: string;
+  provider: string;
   pickupDay: WeekdayKey;
   pickupDateLabel: string;
   timeSlot: string;
@@ -78,8 +84,9 @@ export function CartDrawer({
   const [pickupDay, setPickupDay] = useState<WeekdayKey>('Lundi');
   const [timeSlot, setTimeSlot] = useState(TIME_SLOTS[1]);
   const [trayCount, setTrayCount] = useState<number>(1);
+  const [provider, setProvider] = useState<string>('presta1');
   const [errors, setErrors] = useState<
-    FieldErrors<'employeeId' | 'fullName' | 'email' | 'department' | 'timeSlot'>
+    FieldErrors<'employeeId' | 'fullName' | 'email' | 'department' | 'provider' | 'timeSlot'>
   >({});
 
   useEffect(() => {
@@ -115,6 +122,7 @@ export function CartDrawer({
       fullName,
       email,
       department,
+      provider,
       timeSlot,
     });
 
@@ -141,6 +149,7 @@ export function CartDrawer({
       fullName: fullName.trim(),
       email: email.trim(),
       department: department.trim(),
+      provider: PROVIDERS.find((p) => p.id === provider)?.name || provider,
       pickupDay: selectedDayInfo.day,
       pickupDateLabel: selectedDayInfo.numericDateLabel,
       timeSlot,
@@ -227,6 +236,10 @@ export function CartDrawer({
                 <div className="flex justify-between gap-2">
                   <dt className="text-slate-500">Service / Salle</dt>
                   <dd className="font-medium text-slate-900">{lastOrder.department}</dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-slate-500">Prestataire</dt>
+                  <dd className="font-medium text-slate-900">{lastOrder.provider}</dd>
                 </div>
                 <div className="flex justify-between gap-2">
                   <dt className="text-slate-500">Nombre de plateaux</dt>
@@ -462,6 +475,35 @@ export function CartDrawer({
                   {errors.department && (
                     <p className="mt-1 text-xs text-red-600" role="alert">
                       {errors.department}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="order-provider"
+                    className="block text-xs font-medium text-slate-700 mb-1"
+                  >
+                    Prestataire
+                  </label>
+                  <select
+                    id="order-provider"
+                    value={provider}
+                    onChange={(e) => setProvider(e.target.value)}
+                    aria-invalid={Boolean(errors.provider)}
+                    className={`w-full h-10 px-2.5 text-sm rounded-lg border bg-white text-slate-900 focus:outline-none focus:border-[#005F6B] ${
+                      errors.provider ? 'border-red-500' : 'border-slate-200'
+                    }`}
+                  >
+                    {PROVIDERS.map((prov) => (
+                      <option key={prov.id} value={prov.id}>
+                        {prov.name}
+                      </option>
+                    ))}
+                  </select>
+                  {errors.provider && (
+                    <p className="mt-1 text-xs text-red-600" role="alert">
+                      {errors.provider}
                     </p>
                   )}
                 </div>

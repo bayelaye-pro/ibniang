@@ -15,7 +15,12 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { DISH_UNIT_PRICE_FR } from '../data/menuData';
+import {
+  DISH_UNIT_PRICE_FR,
+  getProviderName,
+  PROVIDERS,
+  type ProviderId,
+} from '../data/menuData';
 import type { AdminCodeMode } from '../services/adminCodeApi';
 import { createOrdersExcelArrayBuffer } from '../utils/excelExport';
 import {
@@ -27,6 +32,7 @@ import {
   type AutoVerificationStatus,
   type CatalogDishForVerification,
   computeAdminOrderStats,
+  extractProviderFromNotes,
   type FieldErrors,
   filterAdminOrders,
   formatFrancs,
@@ -149,6 +155,7 @@ export function AdminOrdersSection({
   const [typeFilter, setTypeFilter] = useState<AdminOrderType | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<AdminOrderStatus | 'all'>('all');
   const [weekFilter, setWeekFilter] = useState<string | 'all'>('all');
+  const [providerFilter, setProviderFilter] = useState<ProviderId | 'all'>('all');
   const [search, setSearch] = useState('');
   const [selectedOrderRef, setSelectedOrderRef] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -191,9 +198,10 @@ export function AdminOrdersSection({
         type: typeFilter,
         status: statusFilter,
         weekKey: weekFilter,
+        providerId: providerFilter,
         search,
       }),
-    [dishOrders, typeFilter, statusFilter, weekFilter, search]
+    [dishOrders, typeFilter, statusFilter, weekFilter, providerFilter, search]
   );
 
   const selectedOrder = useMemo(
@@ -242,6 +250,7 @@ export function AdminOrdersSection({
     setTypeFilter('all');
     setStatusFilter('all');
     setWeekFilter('all');
+    setProviderFilter('all');
     setSearch('');
   };
 
@@ -750,6 +759,26 @@ export function AdminOrdersSection({
                 ))}
               </select>
             </div>
+
+            {/* Provider filter select */}
+            <div>
+              <label htmlFor="admin-provider-filter" className="sr-only">
+                Filtrer par prestataire
+              </label>
+              <select
+                id="admin-provider-filter"
+                value={providerFilter}
+                onChange={(e) => setProviderFilter(e.target.value as ProviderId | 'all')}
+                className="h-[40px] px-3 text-xs font-medium rounded-lg border border-slate-200 bg-slate-50 text-slate-800 focus:outline-none focus:border-[#005F6B] cursor-pointer"
+              >
+                <option value="all">Tous les prestataires</option>
+                {PROVIDERS.map((provider) => (
+                  <option key={provider.id} value={provider.id}>
+                    {provider.name}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           {/* Live Search */}
@@ -866,6 +895,11 @@ export function AdminOrdersSection({
                     const report = verificationByRef.get(order.reference);
                     const effectiveStatus = order.autoVerificationStatus ?? report?.autoStatus ?? 'verifie';
                     const trace = resolveOrderWeekTraceability(order.scheduleLabel, order.createdAt);
+                    const resolvedProviderId =
+                      order.providerId ?? extractProviderFromNotes(order.notes);
+                    const providerLabel = resolvedProviderId
+                      ? getProviderName(resolvedProviderId)
+                      : null;
                     const dishCodeLabel =
                       order.dishIds && order.dishIds.length > 0
                         ? order.dishIds.map((id) => id.toUpperCase()).join(', ')
@@ -918,6 +952,9 @@ export function AdminOrdersSection({
                               ID {dishCodeLabel}
                             </span>{' '}
                             · {order.scheduleLabel}
+                            {providerLabel && (
+                              <span className="font-medium text-slate-700"> · {providerLabel}</span>
+                            )}
                           </div>
                         </td>
 
@@ -982,6 +1019,11 @@ export function AdminOrdersSection({
                 const report = verificationByRef.get(order.reference);
                 const effectiveStatus = order.autoVerificationStatus ?? report?.autoStatus ?? 'verifie';
                 const trace = resolveOrderWeekTraceability(order.scheduleLabel, order.createdAt);
+                const resolvedProviderId =
+                  order.providerId ?? extractProviderFromNotes(order.notes);
+                const providerLabel = resolvedProviderId
+                  ? getProviderName(resolvedProviderId)
+                  : null;
                 const dishCodeLabel =
                   order.dishIds && order.dishIds.length > 0
                     ? order.dishIds.map((id) => id.toUpperCase()).join(', ')
@@ -1019,6 +1061,9 @@ export function AdminOrdersSection({
                         ID {dishCodeLabel}
                       </span>{' '}
                       · {order.scheduleLabel} · {formatDateTime(order.createdAt)}
+                      {providerLabel && (
+                        <span className="font-medium text-slate-700"> · {providerLabel}</span>
+                      )}
                       {(order.type === 'plat' || order.type === 'plateau') && (
                         <span className="font-mono font-semibold text-[#1e40af]">
                           {' '}
@@ -1133,6 +1178,19 @@ export function AdminOrdersSection({
                     </dd>
                   </div>
                 )}
+                {(() => {
+                  const modalProviderId =
+                    selectedOrder.providerId ?? extractProviderFromNotes(selectedOrder.notes);
+                  if (!modalProviderId) return null;
+                  return (
+                    <div>
+                      <dt className="text-xs text-slate-500">Prestataire</dt>
+                      <dd className="font-medium text-slate-900 mt-0.5">
+                        {getProviderName(modalProviderId)}
+                      </dd>
+                    </div>
+                  );
+                })()}
                 {selectedOrder.email && (
                   <div>
                     <dt className="text-xs text-slate-500">E-mail</dt>

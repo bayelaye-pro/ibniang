@@ -1,8 +1,9 @@
 import * as XLSX from 'xlsx';
-import { DISH_UNIT_PRICE_FR } from '../data/menuData';
+import { DISH_UNIT_PRICE_FR, getProviderName } from '../data/menuData';
 import {
   type AdminOrderRecord,
   AUTO_VERIFICATION_LABELS,
+  extractProviderFromNotes,
   ORDER_STATUS_LABELS,
   ORDER_TYPE_LABELS,
 } from './restaurantLogic';
@@ -24,6 +25,7 @@ export interface OrdersExcelRow {
   'Montant total (fr)': number;
   'Vérification auto': string;
   'Date de création': string;
+  Prestataire: string;
 }
 
 function formatDateForExcel(iso: string): string {
@@ -72,6 +74,10 @@ export function buildOrdersExcelRows(orders: AdminOrderRecord[]): OrdersExcelRow
         ? AUTO_VERIFICATION_LABELS[order.autoVerificationStatus]
         : 'En attente',
       'Date de création': formatDateForExcel(order.createdAt),
+      Prestataire: (() => {
+        const providerId = order.providerId ?? extractProviderFromNotes(order.notes);
+        return providerId ? getProviderName(providerId) : '';
+      })(),
     };
   });
 }
@@ -96,6 +102,7 @@ export function createOrdersExcelArrayBuffer(orders: AdminOrderRecord[]): ArrayB
     'Montant total (fr)',
     'Vérification auto',
     'Date de création',
+    'Prestataire',
   ]) as Array<keyof OrdersExcelRow>;
 
   worksheet['!cols'] = keys.map((key) => {

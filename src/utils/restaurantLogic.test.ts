@@ -1,7 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as XLSX from 'xlsx';
-import { DISH_UNIT_PRICE_FR, MENU_ITEMS, WEEKDAYS, WEEKLY_MENU } from '../data/menuData';
+import {
+  DISH_UNIT_PRICE_FR,
+  getProviderName,
+  isProviderId,
+  MENU_ITEMS,
+  PROVIDERS,
+  WEEKDAYS,
+  WEEKLY_MENU,
+} from '../data/menuData';
 import { createOrdersExcelArrayBuffer } from './excelExport';
 import {
   addItemToCart,
@@ -11,6 +19,7 @@ import {
   computeAdminOrderStats,
   computeReservedDishesTotal,
   deleteAdminOrder,
+  extractProviderFromNotes,
   filterAdminOrders,
   filterMenuItems,
   formatFrancs,
@@ -195,12 +204,14 @@ test('validateOrderForm requires employee ID and valid employee contact details'
     fullName: '',
     email: 'not-an-email',
     department: '',
+    provider: 'inconnu',
     timeSlot: '',
   });
   assert.ok(invalid.employeeId);
   assert.ok(invalid.fullName);
   assert.ok(invalid.email);
   assert.ok(invalid.department);
+  assert.ok(invalid.provider);
   assert.ok(invalid.timeSlot);
 
   const valid = validateOrderForm({
@@ -208,6 +219,7 @@ test('validateOrderForm requires employee ID and valid employee contact details'
     fullName: 'Claire Moreau',
     email: 'claire.moreau@concentrix.com',
     department: 'Design · Bâtiment A',
+    provider: 'presta2',
     timeSlot: '12h15 – 12h45',
   });
   assert.deepEqual(valid, {});
@@ -539,4 +551,82 @@ test('weekly traceability filters admin orders by weekKey and exports Semaine co
   const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets['Commandes']);
   assert.equal(rows[0]['Semaine'], 'S51 · 14–18 déc. 2026');
 });
+
+test('provider selection, notes extraction, admin filtering, and CSV/Excel exports work properly', () => {
+  assert.deepEqual(
+    PROVIDERS.map((p) => p.id),
+    ['presta1', 'presta2']
+  );
+  assert.equal(isProviderId('presta1'), true);
+  assert.equal(isProviderId('presta2'), true);
+  assert.equal(isProviderId('presta3'), false);
+  assert.equal(getProviderName('presta1'), 'Presta 1');
+  assert.equal(getProviderName('presta2'), 'Presta 2');
+
+  const validWithProvider = validateQuickMealBooking({
+    employeeId: '12549',
+    day: 'Lundi',
+    timeSlot: '12h15 – 12h45',
+    dishId: 'thiep',
+    providerId: 'presta2',
+  });
+  assert.deepEqual(validWithProvider, {});
+
+  const invalidWithProvider = validateQuickMealBooking({
+    employeeId: '12549',
+    day: 'Lundi',
+    timeSlot: '12h15 – 12h45',
+    dishId: 'thiep',
+    providerId: 'invalide' as unknown as 'presta1',
+  });
+  assert.ok(invalidWithProvider.providerId);
+
+  assert.equal(
+    extractProviderFromNotes('Prestataire : Presta 1 · Sans allergène majeur'),
+    'presta1'
+  );
+  assert.equal(extractProviderFromNotes('Prestataire : Presta 2'), 'presta2');
+  assert.equal(extractProviderFromNotes('Sans allergène majeur'), undefined);
+
+  const orderP1 = {
+    ...INITIAL_ADMIN_ORDERS[0],
+    reference: 'CNX-P1',
+    providerId: 'presta1' as const,
+  };
+  const orderP2FromNotes = {
+    ...INITIAL_ADMIN_ORDERS[1],
+    reference: 'EMP-P2',
+    notes: 'Prestataire : Presta 2 · Allergènes déclarés : Poisson',
+  };
+
+  const onlyP2 = filterAdminOrders([orderP1, orderP2FromNotes], {
+    type: 'all',
+    status: 'all',
+    providerId: 'presta2',
+    search: '',
+  });
+  assert.equal(onlyP2.length, 1);
+  assert.equal(onlyP2[0].reference, 'EMP-P2');
+
+  const searchByProviderName = filterAdminOrders([orderP1, orderP2FromNotes], {
+    type: 'all',
+    status: 'all',
+    search: 'presta 1',
+  });
+  assert.equal(searchByProviderName.length, 1);
+  assert.equal(searchByProviderName[0].reference, 'CNX-P1');
+
+  const csv = formatOrdersCsv([orderP1, orderP2FromNotes]);
+  const [headerLine, line1, line2] = csv.split('\n');
+  assert.ok(headerLine.includes('Prestataire'));
+  assert.ok(line1.includes('Presta 1'));
+  assert.ok(line2.includes('Presta 2'));
+
+  const buffer = createOrdersExcelArrayBuffer([orderP1, orderP2FromNotes]);
+  const wb = XLSX.read(buffer, { type: 'array' });
+  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets['Commandes']);
+  assert.equal(rows[0]['Prestataire'], 'Presta 1');
+  assert.equal(rows[1]['Prestataire'], 'Presta 2');
+});
+
 

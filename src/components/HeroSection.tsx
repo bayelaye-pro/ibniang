@@ -84,7 +84,7 @@ export function HeroSection() {
                 href="#la-carte"
                 className="inline-flex items-center gap-2 px-5 py-3 min-h-[44px] text-sm font-semibold text-white bg-[#0b2247] hover:bg-[#1e3a8a] border border-blue-400/30 rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 shadow-lg shadow-slate-950/35"
               >
-                <span>Découvrir la carte du jour</span>
+                <span>DECOUVRIR la carte du jour</span>
                 <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
               </a>
             </div>
