@@ -122,10 +122,7 @@ async function startServer(): Promise<void> {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.get('/.well-known/assetlinks.json', (_req: Request, res: Response) => {
-      res.type('application/json').sendFile(path.join(distDir, '.well-known/assetlinks.json'));
-    });
-    app.use(express.static(distDir, { dotfiles: 'allow' }));
+    app.use(express.static(distDir));
     app.get('*', (_req: Request, res: Response) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });

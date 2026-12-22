@@ -56,8 +56,8 @@ import {
 } from './components/CartDrawer';
 import { Footer } from './components/Footer';
 import { AdminOrdersSection } from './components/AdminOrdersSection';
+import { AdminAccessDeniedModal } from './components/AdminAccessDeniedModal';
 import { ConcentrixMusicPlayer } from './components/ConcentrixMusicPlayer';
-import { OfflineIndicator } from './components/OfflineIndicator';
 
 const CART_STORAGE_KEY = 'concentrix_restaurant_cart_v1';
 const ADMIN_CODE_REAUTH_MS = 20_000;
@@ -130,6 +130,7 @@ export default function App() {
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [lastOrder, setLastOrder] = useState<ConfirmedOrder | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [showAdminDeniedPopup, setShowAdminDeniedPopup] = useState(false);
 
   useEffect(() => {
     try {
@@ -201,6 +202,13 @@ export default function App() {
       unsubscribe();
     };
   }, []);
+
+  // Show access-denied popup if a signed-in non-admin agent attempts to stay on / open admin view
+  useEffect(() => {
+    if (activeView === 'admin' && authReady && user && !isAdmin) {
+      setShowAdminDeniedPopup(true);
+    }
+  }, [activeView, authReady, user, isAdmin]);
 
   // Fetch server-side admin access code mode whenever admin view is opened
   useEffect(() => {
@@ -400,6 +408,10 @@ export default function App() {
 
   const handleNavigate = (href: string) => {
     if (href === '#administration') {
+      if (authReady && user && !isAdmin) {
+        setShowAdminDeniedPopup(true);
+        return;
+      }
       setActiveView('admin');
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
@@ -709,7 +721,21 @@ export default function App() {
       />
 
       <ConcentrixMusicPlayer />
-      <OfflineIndicator />
+
+      <AdminAccessDeniedModal
+        isOpen={showAdminDeniedPopup}
+        userEmail={user?.email}
+        onClose={() => {
+          setShowAdminDeniedPopup(false);
+          if (activeView === 'admin') {
+            setActiveView('campus');
+          }
+        }}
+        onSignOut={() => {
+          setShowAdminDeniedPopup(false);
+          void handleSignOut();
+        }}
+      />
 
       {/* Subtle feedback toast when adding dishes or syncing DB */}
       {toastMessage && (
